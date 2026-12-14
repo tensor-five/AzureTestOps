@@ -1,6 +1,7 @@
 import { registerReleaseMatrixRoutes } from "./routes/release-matrix-routes.js";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFile, stat } from "node:fs/promises";
+import type { Socket } from "node:net";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -96,6 +97,14 @@ export function createHttpServer(options: HttpServerOptions): HttpServer {
     });
   });
 
+  // Browsers open connections ahead of time. Node's close() waits for those that never carried a request.
+  const unusedSockets = new Set<Socket>();
+  server.on("connection", (socket) => {
+    unusedSockets.add(socket);
+    socket.once("close", () => unusedSockets.delete(socket));
+  });
+  server.on("request", (req) => unusedSockets.delete(req.socket));
+
   server.on("error", (error: NodeJS.ErrnoException) => {
     if (error.code === "EADDRINUSE") {
       console.error(`[http-server] Port ${options.port} is already in use. Stop the other process or set a different PORT.`);
@@ -116,6 +125,9 @@ export function createHttpServer(options: HttpServerOptions): HttpServer {
           }
           resolve();
         });
+        for (const socket of unusedSockets) {
+          socket.destroy();
+        }
       })
   };
 }
