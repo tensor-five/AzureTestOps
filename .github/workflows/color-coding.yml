@@ -51,7 +51,8 @@ concurrency:
 jobs:
   verify:
     # Public repository: the organization runner groups exclude it, and fork PRs must not run on internal runners.
-    runs-on: ubuntu-latest
+    # Pinned: the installed Playwright version does not support Chromium on newer Ubuntu images.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
