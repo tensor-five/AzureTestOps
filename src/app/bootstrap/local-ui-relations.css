@@ -662,11 +662,16 @@
 .relations-view-state-chip { white-space: nowrap; }
 
 .relations-view-outcome-chip-passed,
-.relations-view-state-chip-resolved,
 .relations-view-state-chip-done,
 .relations-view-state-chip-closed {
   border-color: color-mix(in srgb, var(--color-secondary) 70%, var(--color-border-strong));
   background: color-mix(in srgb, var(--color-secondary) 22%, var(--color-surface-elevated));
+  color: var(--color-text);
+}
+
+.relations-view-state-chip-resolved {
+  border-color: color-mix(in srgb, var(--color-state-resolved) 70%, var(--color-border-strong));
+  background: color-mix(in srgb, var(--color-state-resolved) 28%, var(--color-surface-elevated));
   color: var(--color-text);
 }
 
