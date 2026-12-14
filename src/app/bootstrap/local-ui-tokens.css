@@ -48,6 +48,7 @@
   --color-warning-text: #92400e;
   --color-danger: #cf3342;
   --color-success-fg: #16a34a;
+  --color-state-resolved: color-mix(in srgb, #facc15 55%, var(--color-secondary));
   --color-on-primary: #ffffff;
   --color-overlay-scrim: rgba(0, 0, 0, 0.5);
   --color-pattern-dot: rgba(28, 25, 23, 0.4);
