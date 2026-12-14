@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { matrixHierarchyFixture, matrixFlatHierarchyFixture, matrixProjection, matrixSuite } from '../../../tests/fixtures/matrix-hierarchy.js';
+import { matrixFlatHierarchyFixture } from '../../../tests/fixtures/matrix-flat-hierarchy.js';
+import { matrixHierarchyFixture, matrixProjection, matrixSuite } from '../../../tests/fixtures/matrix-hierarchy.js';
 import { combinedMappingKey, createCombinedSourceResolver } from './matrix-combined-sources.js';
 import { catalogRows, effectiveMatrixGrouping, matrixGroups, matrixRowKey } from './matrix-presentation.js';
 

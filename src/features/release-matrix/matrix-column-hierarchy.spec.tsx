@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { matrixFlatHierarchyFixture } from '../../../tests/fixtures/matrix-hierarchy.js';
+import { matrixFlatHierarchyFixture } from '../../../tests/fixtures/matrix-flat-hierarchy.js';
 import { sanitizeMatrixConfig } from '../../domain/release-matrix/matrix-config.js';
 import { MatrixSettings } from './matrix-settings.js';
 import { MatrixTable } from './matrix-table.js';

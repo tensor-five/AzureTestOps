@@ -41,13 +41,18 @@ on:
       - package.json
       - package-lock.json
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   verify:
-    runs-on: self-hosted
+    # Public repository: the organization runner groups exclude it, and fork PRs must not run on internal runners.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -56,6 +61,6 @@ jobs:
       - run: node scripts/check-color-coding-approval.mjs
       - run: npm ci
       - run: npm run typecheck && npm run check:cycles
-      - run: npm test -- src/domain/color-coding/color-rule.spec.ts src/shared/user-preferences/color-rule-preference.spec.ts
-      - run: npx playwright install chromium
+      - run: npm test -- src/domain/color-coding/color-rule.spec.ts src/shared/user-preferences/color-rule-preference.spec.ts src/shared/user-preferences/color-rule-custom-preference.spec.ts
+      - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -- tests/e2e/color-coding.contract.spec.ts tests/e2e/color-coding.v2.contract.spec.ts tests/e2e/color-coding-toolbar.spec.ts

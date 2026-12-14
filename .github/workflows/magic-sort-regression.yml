@@ -19,13 +19,18 @@ on:
       - tests/e2e/magic-sort-filter-stability*
       - .github/workflows/magic-sort-regression.yml
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   regression:
-    runs-on: self-hosted
+    # Public repository: the organization runner groups exclude it, and fork PRs must not run on internal runners.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,5 +38,5 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run quality:gate
-      - run: npx playwright install chromium
+      - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -- tests/e2e/magic-sort-filter-stability.spec.ts

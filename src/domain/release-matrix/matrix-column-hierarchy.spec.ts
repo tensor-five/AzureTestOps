@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matrixFlatHierarchyFixture } from '../../../tests/fixtures/matrix-hierarchy.js';
+import { matrixFlatHierarchyFixture } from '../../../tests/fixtures/matrix-flat-hierarchy.js';
 import { createMatrixColumnHierarchy } from './matrix-column-hierarchy.js';
 
 describe('Column-specific content hierarchy', () => {

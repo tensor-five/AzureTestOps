@@ -40,4 +40,4 @@ flowchart LR
 
 `node scripts/check-color-coding-approval.mjs` checks the approved contract, exact checksum and reviewed test manifest. Unit tests cover rule evaluation and sanitizing. The browser contract tests use real rendering, the real HTTP preference adapter and a temporary lowdb file, covering all CC-01–CC-14 requirements. No fixture data is added to the application or user preferences.
 
-The `Color coding contract` workflow runs on the existing self-hosted runners for relevant pull requests and integration-branch pushes. Same-PR superseded runs are cancelled. General unit/regression gates remain in the existing workflow.
+The `Color coding contract` workflow runs on GitHub-hosted runners (the repository is public, so internal runners are not available to it) for relevant pull requests and integration-branch pushes. Same-PR superseded runs are cancelled. General unit/regression gates remain in the existing workflow.
