@@ -1,4 +1,5 @@
 import { mkdtemp, rm } from "node:fs/promises";
+import { connect } from "node:net";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -310,5 +311,31 @@ describe("http-server", () => {
   it("returns 404 on unknown paths", async () => {
     const response = await fetch(`${BASE_URL}/does-not-exist`);
     expect(response.status).toBe(404);
+  });
+
+  it("closes although a browser keeps a connection open that never sent a request", async () => {
+    const port = TEST_PORT + 1;
+    const unusedDeps = {} as Parameters<typeof createHttpServer>[0]["deps"];
+    const closing = createHttpServer({ port, deps: unusedDeps });
+    const response = await fetch(`http://127.0.0.1:${port}/health`);
+    await response.text();
+
+    const socket = connect(port, "127.0.0.1");
+    const disconnected = new Promise<void>((resolve) => socket.once("close", () => resolve()));
+    socket.on("error", () => undefined);
+    await new Promise<void>((resolve) => socket.once("connect", () => resolve()));
+    // A completed round trip guarantees that the server has accepted the earlier silent connection.
+    await (await fetch(`http://127.0.0.1:${port}/health`)).text();
+
+    try {
+      const outcome = await Promise.race([
+        closing.close().then(() => "closed"),
+        new Promise<string>((resolve) => setTimeout(() => resolve("still open"), 1_000))
+      ]);
+      expect(outcome).toBe("closed");
+      await disconnected;
+    } finally {
+      socket.destroy();
+    }
   });
 });

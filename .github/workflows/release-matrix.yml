@@ -33,6 +33,7 @@ on:
       - src/app/bootstrap/use-matrix-outcome-sync*
       - src/features/relations-view/use-active-set-snapshot*
       - tests/fixtures/reset-active.ts
+      - tests/fixtures/matrix-*.ts
       - src/app/bootstrap/ui-client-matrix-navigation.spec.tsx
       - src/app/bootstrap/routes/release-matrix*
       - src/app/bootstrap/local-ui*.css
@@ -52,12 +53,16 @@ on:
     branches: [main, Development]
     paths: *matrix_paths
   workflow_dispatch:
+permissions:
+  contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: self-hosted
+    # Public repository: the organization runner groups exclude it, and fork PRs must not run on internal runners.
+    # Pinned: the installed Playwright version does not support Chromium on newer Ubuntu images.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -67,5 +72,5 @@ jobs:
       - run: node scripts/check-release-matrix-approval.mjs
       - run: npm ci
       - run: npm run typecheck && npm run check:cycles && npm run test:coverage
-      - run: npx playwright install chromium
+      - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -- tests/e2e/release-matrix

@@ -68,13 +68,19 @@ on:
       - .github/workflows/contract-integrity.yml
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   verify:
-    runs-on: self-hosted
+    # Public repository: the organization runner groups exclude it, and fork PRs must not run on internal runners.
+    # Pinned: the installed Playwright version does not support Chromium on newer Ubuntu images.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -85,5 +91,5 @@ jobs:
           node scripts/check-frozen-tests.mjs
           npm ci
           npm test -- src/features/relations-view/magic-sort.contract.spec.tsx src/features/relations-view/magic-sort-header-placement.contract.spec.tsx src/features/relations-view/magic-sort-visible-positions.contract.spec.tsx src/features/relations-view/magic-sort-spacers.contract.spec.tsx src/features/relations-view/magic-sort-measured-geometry.contract.spec.ts src/features/relations-view/magic-sort-compact-unlinked-bugs.contract.spec.ts src/features/relations-view/magic-sort-feedback.contract.spec.tsx src/features/relations-view/magic-sort-immediate-feedback.contract.spec.tsx src/features/relations-view/magic-sort-instant-apply.contract.spec.tsx src/features/relations-view/bug-test-case-status-conflicts.contract.spec.tsx src/features/relations-view/relation-card-focus.contract.spec.tsx src/features/relations-view/relation-card-focus-conflict-color.contract.spec.tsx src/features/relations-view/refresh-header-placement.contract.spec.tsx src/features/relations-view/add-spacer-manual-bug-placement.contract.spec.tsx src/features/relations-view/add-spacer-token-layout.contract.spec.tsx src/features/relations-view/spacer-slot-preview.contract.spec.tsx src/features/relations-view/test-suite-ticket-sorting.v2.contract.spec.tsx src/features/filters/id-search.contract.spec.tsx src/features/filters/id-search.v2.contract.spec.tsx
-          npx playwright install chromium
+          npx playwright install --with-deps chromium
           npm run test:e2e -- tests/e2e/bug-test-case-status-conflicts.contract.spec.ts tests/e2e/id-search.contract.spec.ts tests/e2e/id-search.v2.contract.spec.ts
