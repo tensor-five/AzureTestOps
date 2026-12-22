@@ -1,4 +1,5 @@
 import { sanitizeMatrixConfig, type MatrixConfig } from "../../domain/release-matrix/matrix-config.js";
+import { sanitizeStatisticsPreference, type StatisticsPreference } from "../../domain/test-statistics/statistics-preference.js";
 import { sanitizeSetColorRules, type SetColorRulesBySetId } from "./color-rule-preference.js";
 
 export type ThemeModePreference = "system" | "light" | "dark";
@@ -101,6 +102,7 @@ export type UserPreferences = {
   setFilters?: SetFiltersBySetId;
   setColorRules?: SetColorRulesBySetId;
   setReleaseMatrices?: Record<string, MatrixConfig>;
+  setStatistics?: Record<string, StatisticsPreference>;
   updatedAt?: string;
 };
 
@@ -191,6 +193,15 @@ export function sanitizeUserPreferences(value: unknown): UserPreferences {
       if (id.trim() && value) matrices[id.trim()] = value;
     }
     next.setReleaseMatrices = matrices;
+  }
+
+  if (isPlainRecord(candidate.setStatistics)) {
+    const statistics: Record<string, StatisticsPreference> = {};
+    for (const [id, raw] of Object.entries(candidate.setStatistics)) {
+      const value = sanitizeStatisticsPreference(raw);
+      if (id.trim() && value) statistics[id.trim()] = value;
+    }
+    next.setStatistics = statistics;
   }
 
   if (typeof candidate.updatedAt === "string") {

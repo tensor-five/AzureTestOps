@@ -1,4 +1,5 @@
 import { registerReleaseMatrixRoutes } from "./routes/release-matrix-routes.js";
+import { registerTestStatisticsRoute } from "./routes/test-statistics-route.js";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import type { Socket } from "node:net";
@@ -164,6 +165,7 @@ function buildRouter(deps: RouterDeps): Router {
     : null;
   const matrixRoutes = deps.deps.ado ? registerReleaseMatrixRoutes(deps.deps.ado, deps.deps.setRepository, deps.snapshotCache) : null;
   const relationsRoutes = deps.deps.ado ? registerRelationsRoutes(deps.deps.ado, deps.snapshotCache) : null;
+  const statisticsRoute = deps.deps.ado ? registerTestStatisticsRoute(deps.deps.ado, deps.deps.setRepository) : null;
 
   return async function route(req, res) {
     const method = req.method ?? "GET";
@@ -214,6 +216,7 @@ function buildRouter(deps: RouterDeps): Router {
     if (snapshotDebugRoute && (await snapshotDebugRoute(method, pathname, url, req, res))) return;
     if (matrixRoutes && (await matrixRoutes(method, pathname, req, res))) return;
     if (relationsRoutes && (await relationsRoutes(method, pathname, req, res))) return;
+    if (statisticsRoute && (await statisticsRoute(method, pathname, req, res))) return;
 
     if (method === "GET" && (pathname === "/" || pathname === "/index.html")) {
       writeHtml(res, 200, renderRootHtml(deps.csrfToken));
@@ -371,7 +374,8 @@ function parseUserPreferencesPatch(payload: unknown): UserPreferences | null {
     ...sanitized,
     setLayouts: layoutPatch.values,
     setFilters: filterPatch.values,
-    setReleaseMatrices: sanitizeKeyedPreferencePatch(candidate.preferences, "setReleaseMatrices", sanitized.setReleaseMatrices).values
+    setReleaseMatrices: sanitizeKeyedPreferencePatch(candidate.preferences, "setReleaseMatrices", sanitized.setReleaseMatrices).values,
+    setStatistics: sanitizeKeyedPreferencePatch(candidate.preferences, "setStatistics", sanitized.setStatistics).values
   };
 }
 

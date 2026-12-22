@@ -89,11 +89,13 @@ export class HttpUserPreferencesAdapter implements UserPreferencesClientPort {
     );
     const colorRulePatch = sanitizeKeyedPreferencePatch(patch, "setColorRules", sanitizedPatch.setColorRules);
     const matrixPatch = sanitizeKeyedPreferencePatch(patch, "setReleaseMatrices", sanitizedPatch.setReleaseMatrices);
+    const statisticsPatch = sanitizeKeyedPreferencePatch(patch, "setStatistics", sanitizedPatch.setStatistics);
     const transportPatch: UserPreferences = {
       ...sanitizedPatch,
       setLayouts: layoutPatch.values,
       setColorRules: colorRulePatch.values,
       setReleaseMatrices: matrixPatch.values,
+      setStatistics: statisticsPatch.values,
       setFilters: filterPatch.values
     };
 
@@ -103,6 +105,7 @@ export class HttpUserPreferencesAdapter implements UserPreferencesClientPort {
       sets: sanitizedPatch.sets ?? this.cache.sets,
       setColorRules: mergeKeyedScope(this.cache.setColorRules, sanitizedPatch.setColorRules, colorRulePatch.touchedIds),
       setReleaseMatrices: mergeKeyedScope(this.cache.setReleaseMatrices, sanitizedPatch.setReleaseMatrices, matrixPatch.touchedIds),
+      setStatistics: mergeKeyedScope(this.cache.setStatistics, sanitizedPatch.setStatistics, statisticsPatch.touchedIds),
       setLayouts: mergeKeyedScope(
         this.cache.setLayouts,
         sanitizedPatch.setLayouts,
@@ -358,6 +361,7 @@ function mergeTransportPatches(
     setLayouts: mergeTransportScope(recovery.setLayouts, incoming.setLayouts),
     setColorRules: mergeTransportScope(recovery.setColorRules, incoming.setColorRules),
     setReleaseMatrices: mergeTransportScope(recovery.setReleaseMatrices, incoming.setReleaseMatrices),
+    setStatistics: mergeTransportScope(recovery.setStatistics, incoming.setStatistics),
     setFilters: mergeTransportScope(recovery.setFilters, incoming.setFilters)
   };
 }
@@ -386,6 +390,7 @@ function selectTransportPatch(
   selected.setFilters = selectTransportScope(desired.setFilters, affected.setFilters);
   selected.setColorRules = selectTransportScope(desired.setColorRules, affected.setColorRules);
   selected.setReleaseMatrices = selectTransportScope(desired.setReleaseMatrices, affected.setReleaseMatrices);
+  selected.setStatistics = selectTransportScope(desired.setStatistics, affected.setStatistics);
   return selected;
 }
 
@@ -433,6 +438,7 @@ function removeTransportFootprint(
     setLayouts: recovery.setLayouts ? { ...recovery.setLayouts } : undefined,
     setColorRules: recovery.setColorRules ? { ...recovery.setColorRules } : undefined,
     setReleaseMatrices: recovery.setReleaseMatrices ? { ...recovery.setReleaseMatrices } : undefined,
+    setStatistics: recovery.setStatistics ? { ...recovery.setStatistics } : undefined,
     setFilters: recovery.setFilters ? { ...recovery.setFilters } : undefined
   };
   removeAffectedValue(remaining, applied, "themeMode");
@@ -450,6 +456,7 @@ function removeTransportFootprint(
   );
   remaining.setColorRules = removeTransportScope(remaining.setColorRules, applied.setColorRules);
   remaining.setReleaseMatrices = removeTransportScope(remaining.setReleaseMatrices, applied.setReleaseMatrices);
+  remaining.setStatistics = removeTransportScope(remaining.setStatistics, applied.setStatistics);
   return hasTransportValues(remaining) ? remaining : null;
 }
 
@@ -485,6 +492,7 @@ function hasTransportValues(patch: UserPreferences): boolean {
     patch.setFilters !== undefined ||
     patch.setColorRules !== undefined ||
     patch.setReleaseMatrices !== undefined ||
+    patch.setStatistics !== undefined ||
     patch.updatedAt !== undefined;
 }
 
