@@ -43,3 +43,14 @@ it('follows browser history changes without forgetting a visited matching worksp
   expect(hook.result.current.view).toBe('matching');
   expect(hook.result.current.matchingVisited).toBe(true);
 });
+
+it('restores and persists the statistics view in the URL', () => {
+  expect(viewFromSearch('?view=statistics')).toBe('statistics');
+  window.history.replaceState(null, '', '/?view=statistics');
+  const hook = renderHook(() => useViewNavigation());
+  expect(hook.result.current.view).toBe('statistics');
+  act(() => hook.result.current.selectView('matrix'));
+  expect(window.location.search).toBe('?view=matrix');
+  act(() => hook.result.current.selectView('statistics'));
+  expect(window.location.search).toBe('?view=statistics');
+});

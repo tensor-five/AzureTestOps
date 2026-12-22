@@ -1,4 +1,4 @@
-export type KeyedPreferenceField = "setLayouts" | "setFilters" | "setColorRules" | "setReleaseMatrices";
+export type KeyedPreferenceField = "setLayouts" | "setFilters" | "setColorRules" | "setReleaseMatrices" | "setStatistics";
 
 export type KeyedPreferencePatch<T extends object> = {
   values: Record<string, T> | undefined;

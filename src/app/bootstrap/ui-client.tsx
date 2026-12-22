@@ -1,4 +1,5 @@
 import { ReleaseMatrixPane, type MatrixRefreshState } from "../../features/release-matrix/release-matrix-pane.js";
+import { StatisticsPane } from "../../features/statistics/statistics-pane.js";
 import { snapshotDataTimestamp } from '../../shared/ui/snapshot-data-timestamp.js';
 import { useViewNavigation } from '../../features/navigation/use-view-navigation.js';
 import { buildAdoBaseUrl } from "../../shared/azure-devops/azure-rest-client.js";
@@ -93,6 +94,7 @@ function HydratedAppShell(props: {
   const [isSetManagerOpen, setSetManagerOpen] = React.useState(false);
   const [magicSortControl, setMagicSortControl] = React.useState<MagicSortController | null>(null);
   const [matrixRefresh, setMatrixRefresh] = React.useState<MatrixRefreshState | null>(null);
+  const [statisticsRefresh, setStatisticsRefresh] = React.useState<MatrixRefreshState | null>(null);
 
   React.useEffect(() => {
     applyThemeMode(themeMode);
@@ -171,14 +173,16 @@ function HydratedAppShell(props: {
       ? (suiteId: number) => ports.testSuiteDeepLink.buildHref(context, set.planId, suiteId)
       : undefined;
   }, [adoContextState.context, ports.testSuiteDeepLink, snapshotState.snapshot?.set]);
+  // Matrix and statistics expose the same refresh contract to the shared header.
+  const viewRefresh = view === "matrix" ? matrixRefresh : view === "statistics" ? statisticsRefresh : null;
   const refreshControl = (
     <div className="relations-workspace-refresh">
       <button
         type="button"
         className="relations-workspace-refresh-button"
-        onClick={view === "matrix" ? matrixRefresh?.refresh : refreshSnapshot}
-        disabled={!setManagement.activeSetId || (view === "matrix" ? !matrixRefresh || matrixRefresh.loading || matrixRefresh.pending : snapshotState.isLoading)}
-        aria-label={view === "matrix" ? "Refresh release matrix" : "Refresh active set"}
+        onClick={view === "matching" ? refreshSnapshot : viewRefresh?.refresh}
+        disabled={!setManagement.activeSetId || (view === "matching" ? snapshotState.isLoading : !viewRefresh || viewRefresh.loading || viewRefresh.pending)}
+        aria-label={view === "matrix" ? "Refresh release matrix" : view === "statistics" ? "Refresh statistics" : "Refresh active set"}
       >
         <span aria-hidden="true">↻</span>
         <span>Refresh</span>
@@ -198,14 +202,15 @@ function HydratedAppShell(props: {
         themeMode={themeMode}
         onToggleTheme={handleThemeToggle}
         refreshControl={refreshControl}
-        lastUpdatedAt={view === "matrix" ? matrixRefresh?.lastUpdatedAt : matchingTimestamp}
-        isRefreshing={view === "matrix" ? matrixRefresh?.loading : snapshotState.isLoading}
-        refreshFailed={view === "matrix" ? matrixRefresh?.failed : Boolean(snapshotState.error)}
-        cachedData={view === "matrix" ? matrixRefresh?.cachedData : snapshotState.snapshot?.freshness?.cacheUsed}
+        lastUpdatedAt={view === "matching" ? matchingTimestamp : viewRefresh?.lastUpdatedAt}
+        isRefreshing={view === "matching" ? snapshotState.isLoading : viewRefresh?.loading}
+        refreshFailed={view === "matching" ? Boolean(snapshotState.error) : viewRefresh?.failed}
+        cachedData={view === "matching" ? snapshotState.snapshot?.freshness?.cacheUsed : viewRefresh?.cachedData}
         magicSortAction={view === "matching" ? magicSortAction : null}
         viewSwitcher={<nav aria-label="Ansichten" className="matrix-navigation">
           <button type="button" aria-pressed={view === "matching"} onClick={() => selectView("matching")}>Zuordnung</button>
           <button type="button" aria-pressed={view === "matrix"} onClick={() => selectView("matrix")}>Release-Matrix</button>
+          <button type="button" aria-pressed={view === "statistics"} onClick={() => selectView("statistics")}>Statistik</button>
         </nav>}
         setSwitcher={
           <SetDropdown
@@ -240,6 +245,12 @@ function HydratedAppShell(props: {
           getWorkItemHref={getMatrixWorkItemHref}
           onRefreshStateChange={setMatrixRefresh}
         /> : <p>Wähle ein Set für die Release-Matrix.</p>)}
+        {view === "statistics" && (setManagement.activeSetId ? <StatisticsPane
+          key={JSON.stringify([setManagement.activeSetId, activeSet?.planId, activeSet?.rootSuiteId, activeSet?.queryId, matrixContextIdentity])}
+          setId={setManagement.activeSetId}
+          getWorkItemHref={getMatrixWorkItemHref}
+          onRefreshStateChange={setStatisticsRefresh}
+        /> : <p>Wähle ein Set für die Statistik.</p>)}
       </div>
       <AppFooter />
 

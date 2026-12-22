@@ -65,6 +65,7 @@ export class LowdbUserPreferencesAdapter implements UserPreferencesPort {
 
     const colorRulePatch = sanitizeKeyedPreferencePatch(patch, "setColorRules", incoming.setColorRules);
     const matrixPatch = sanitizeKeyedPreferencePatch(patch, "setReleaseMatrices", incoming.setReleaseMatrices);
+    const statisticsPatch = sanitizeKeyedPreferencePatch(patch, "setStatistics", incoming.setStatistics);
 
     await db.update((data) => {
       const current = sanitizeUserPreferences(data.users[this.userId] ?? {});
@@ -84,6 +85,7 @@ export class LowdbUserPreferencesAdapter implements UserPreferencesPort {
         ),
         setColorRules: mergeKeyedScope(current.setColorRules, incoming.setColorRules, colorRulePatch.touchedIds),
         setReleaseMatrices: mergeKeyedScope(current.setReleaseMatrices, incoming.setReleaseMatrices, matrixPatch.touchedIds),
+        setStatistics: mergeKeyedScope(current.setStatistics, incoming.setStatistics, statisticsPatch.touchedIds),
         updatedAt: new Date().toISOString()
       };
     });

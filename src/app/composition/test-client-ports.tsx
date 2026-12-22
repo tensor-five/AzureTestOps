@@ -17,6 +17,7 @@ function unimplemented<T extends string>(name: T): (..._args: unknown[]) => neve
 
 export function buildClientPortsStub(overrides: Partial<ClientPorts> = {}): ClientPorts {
   return {
+    ...(overrides.testStatistics ? { testStatistics: overrides.testStatistics } : {}),
     activeSetSnapshot: {
       subscribe: unimplemented("activeSetSnapshot.subscribe"),
       ...overrides.activeSetSnapshot

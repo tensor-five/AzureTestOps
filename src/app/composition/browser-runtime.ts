@@ -8,6 +8,7 @@ import { HttpRelationMutationsAdapter } from "../../adapters/http/http-relation-
 import { HttpSavedQueryAdapter } from "../../adapters/http/http-saved-query.adapter.js";
 import { HttpSetManagementAdapter } from "../../adapters/http/http-set-management.adapter.js";
 import { HttpTestCatalogAdapter } from "../../adapters/http/http-test-catalog.adapter.js";
+import { HttpTestStatisticsAdapter } from "../../adapters/http/http-test-statistics.adapter.js";
 import { HttpUserPreferencesAdapter } from "../../adapters/http/http-user-preferences.adapter.js";
 import { SseActiveSetSnapshotAdapter } from "../../adapters/http/sse-active-set-snapshot.adapter.js";
 import { installUserPreferencesPort } from "../../shared/user-preferences/user-preferences.client.js";
@@ -37,6 +38,7 @@ export function buildBrowserClientPorts(): ClientPorts {
     savedQuery: new HttpSavedQueryAdapter(),
     setManagement: new HttpSetManagementAdapter(),
     testCatalog: new HttpTestCatalogAdapter(),
+    testStatistics: new HttpTestStatisticsAdapter(),
     testSuiteDeepLink: new AzureTestSuiteDeepLinkAdapter(),
     userPreferences,
     workItemDeepLink: new AzureWorkItemDeepLinkAdapter()
