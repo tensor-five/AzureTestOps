@@ -22,4 +22,6 @@ export type TestPoint = {
   /** Execution state of the physical point, distinct from the work-item state. */
   pointState?: string | null;
   lastResetToActive?: string | null;
+  /** Display name of the tester assigned to this point. */
+  tester?: string | null;
 };

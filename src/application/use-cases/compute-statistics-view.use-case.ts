@@ -14,6 +14,19 @@ export {
   type StatisticsPreference
 } from '../../domain/test-statistics/statistics-preference.js';
 export { percentOf, runCount, totalOf };
+export {
+  DEFAULT_STATISTICS_LAYOUT,
+  STATISTICS_WIDGET_IDS,
+  WIDGET_WIDTHS,
+  moveWidget,
+  sanitizeStatisticsLayout,
+  updateWidget,
+  type StatisticsLayout,
+  type StatisticsWidgetId,
+  type WidgetPlacement,
+  type WidgetWidth
+} from '../../domain/test-statistics/statistics-layout.js';
+export { median, type TesterStatistics, type TestInsights, type GroupedOutcomeCounts } from '../../domain/test-statistics/test-insights.js';
 
 const DAY_MS = 86_400_000;
 
@@ -36,7 +49,8 @@ export function computeStatisticsView(source: TestStatisticsSource, preference: 
       days: preference.days,
       todayKey: dayKeyOf(now.toISOString()) ?? now.toISOString().slice(0, 10),
       dayKeyOf,
-      historyStartKey: historyStart ?? undefined
+      historyStartKey: historyStart ?? undefined,
+      burndownTarget: preference.burndownTarget ?? null
     }
   );
 }

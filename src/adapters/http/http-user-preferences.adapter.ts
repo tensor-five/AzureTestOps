@@ -385,6 +385,7 @@ function selectTransportPatch(
   copyAffectedValue(selected, desired, affected, "sets");
   copyAffectedValue(selected, desired, affected, "activeSetId");
   copyAffectedValue(selected, desired, affected, "adoContext");
+  copyAffectedValue(selected, desired, affected, "statisticsLayout");
   copyAffectedValue(selected, desired, affected, "updatedAt");
   selected.setLayouts = selectTransportScope(desired.setLayouts, affected.setLayouts);
   selected.setFilters = selectTransportScope(desired.setFilters, affected.setFilters);
@@ -445,6 +446,7 @@ function removeTransportFootprint(
   removeAffectedValue(remaining, applied, "sets");
   removeAffectedValue(remaining, applied, "activeSetId");
   removeAffectedValue(remaining, applied, "adoContext");
+  removeAffectedValue(remaining, applied, "statisticsLayout");
   removeAffectedValue(remaining, applied, "updatedAt");
   remaining.setLayouts = removeTransportScope(
     remaining.setLayouts,
@@ -488,6 +490,7 @@ function hasTransportValues(patch: UserPreferences): boolean {
     patch.sets !== undefined ||
     patch.activeSetId !== undefined ||
     patch.adoContext !== undefined ||
+    patch.statisticsLayout !== undefined ||
     patch.setLayouts !== undefined ||
     patch.setFilters !== undefined ||
     patch.setColorRules !== undefined ||

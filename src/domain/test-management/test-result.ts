@@ -17,4 +17,8 @@ export type TestResult = {
   completedDate: string | null;
   /** Explicit execution state, when supplied by Azure; absence is not completion evidence. */
   state?: string;
+  /** Display name of the person who executed the result, when Azure reports it. */
+  runBy?: string | null;
+  /** Execution duration in milliseconds, when Azure reports it. */
+  durationMs?: number | null;
 };

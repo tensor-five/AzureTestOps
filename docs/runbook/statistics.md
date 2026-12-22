@@ -10,6 +10,41 @@ Der Tab „Statistik“ zeigt für das aktive Set, wie sich die Testergebnisse e
 - Die Auswahl wird pro Set in `~/.azure-testops/user-preferences.json` unter `setStatistics` gespeichert. Fällt eine gespeicherte Suite aus dem Set heraus, wird die Wurzel-Suite angezeigt; die gespeicherte Auswahl bleibt erhalten, bis eine neue gewählt wird.
 - „Refresh“ im Header lädt die Daten des Sets neu. Suite-, Zeitraum- und Konfigurationswechsel rechnen ohne neuen Azure-Read im Browser.
 
+## Widgets anpassen
+
+Das Dashboard ist ein Raster mit 12 Spalten. „Widgets anpassen“ öffnet ein Seitenmenü mit allen 17 Widgets:
+
+- **Anzeigen/Ausblenden** per Checkbox.
+- **Breite**: ¼, ⅓, ½, ⅔ oder volle Breite. In schmalen Fenstern (unter etwa 760 px Rasterbreite) nimmt jedes Widget die volle Breite ein.
+- **Reihenfolge** über ↑/↓ im Menü (auch per Tastatur) oder durch Ziehen am Griff ⠿, im Menü wie direkt im Raster.
+- **Standard wiederherstellen** setzt Auswahl, Breiten und Reihenfolge zurück; der gewählte Tester der persönlichen Bilanz bleibt.
+
+Das Layout ist persönlich und gilt für alle Sets. Es liegt in `~/.azure-testops/user-preferences.json` unter `statisticsLayout`. Suite, Zeitraum, Konfiguration und der Burndown-Stichtag bleiben pro Set unter `setStatistics`. Widgets, die in späteren Versionen hinzukommen, werden mit ihrer Standardeinstellung hinten angehängt.
+
+## Widgets
+
+| Widget | Gruppe | Inhalt |
+| --- | --- | --- |
+| Kennzahlen | Überblick | Kacheln wie unten beschrieben |
+| Outcome-Trend | Überblick | Gestapelte Fläche je Tagesende |
+| Persönliche Bilanz | Personen | Für einen gewählten Tester: Results, Passed-Quote (Passed ÷ Passed + Failed), Testfälle, aktive Tage, aktuelle Serie (aufeinanderfolgende Tage bis heute oder gestern), neue Failures, bestätigte Fixes, Median-Dauer, Aktivität pro Tag und Platz in der Rangliste. Vorgewählt ist der aktivste Tester, bis eine Auswahl gespeichert ist. |
+| Tester-Rangliste | Personen | Ausgeführte Results je Person (`runBy`), mit Passed/Failed-Anteil |
+| Zugewiesen vs. erledigt | Personen | Aktueller Stand der Points je zugewiesenem Tester, sortiert nach offenen Points |
+| Bug-Finder | Personen | Results, die einen Point neu auf Failed gesetzt haben, je Person |
+| Aktivitäts-Heatmap | Personen | Results je Tester und Tag (die acht aktivsten Personen) |
+| Burndown Not run | Verlauf | Offene Points je Tag; mit Stichtag zusätzlich eine Planlinie vom ersten Tag auf 0 am Stichtag und die Abweichung heute |
+| Testaktivität | Verlauf | Ausgeführte Results pro Tag |
+| Regressionen und Fixes | Qualität | Wechsel Passed→Failed und Failed→Passed im Zeitraum, neueste zuerst |
+| Failed ohne Bug-Verknüpfung | Qualität | siehe unten |
+| Flaky Tests | Qualität | siehe unten |
+| Outcome nach Priorität | Qualität | Aktueller Stand je Priorität des Testfalls |
+| Outcome je Konfiguration | Qualität | Aktueller Stand je Test-Konfiguration |
+| Unter-Suites im Vergleich | Struktur | siehe unten |
+| Liegengeblieben | Struktur | Nie bzw. seit 7+ Tagen nicht ausgeführte Points |
+| Ausführungsdauer | Struktur | Median und Summe von `durationInMs` der Results im Zeitraum, langsamste Testfälle nach Median |
+
+Ohne Namen gemeldete Results erscheinen als „Ohne Angabe“, Points ohne Tester als „Nicht zugewiesen“. Liefert Azure keine Dauer, sagt das Widget das ausdrücklich, statt 0 anzuzeigen.
+
 ## Kennzahlen
 
 | Bereich | Berechnung |
@@ -27,7 +62,7 @@ Tagesgrenzen gelten in der Zeitzone des Browsers. Sortiert wird nach dem absolut
 
 ## Datenbasis und bekannte Grenzen
 
-Die Statistik verwendet ausschließlich bestehende Lesewege: Suite-Baum, Points je Suite, die gemeinsame [Ergebnishistorie](shared-history-cache.md), die Set-Query und die Testfall-Hydration. Results werden über ihre Point-ID zugeordnet; fehlt sie, nur bei genau einem Point mit gleicher Suite und gleichem Testfall. Results eines inzwischen gelöschten Points werden nie einem anderen Point zugeschlagen. Nicht zuordenbare Results der letzten 91 Tage aus Suites des Sets werden gezählt und unter dem Dashboard ausgewiesen, statt geraten zu werden.
+Die Statistik verwendet ausschließlich bestehende Lesewege (Results zusätzlich mit `runBy` und `durationInMs`, Points mit dem zugewiesenen Tester, Testfälle mit Priorität): Suite-Baum, Points je Suite, die gemeinsame [Ergebnishistorie](shared-history-cache.md), die Set-Query und die Testfall-Hydration. Results werden über ihre Point-ID zugeordnet; fehlt sie, nur bei genau einem Point mit gleicher Suite und gleichem Testfall. Results eines inzwischen gelöschten Points werden nie einem anderen Point zugeschlagen. Nicht zuordenbare Results der letzten 91 Tage aus Suites des Sets werden gezählt und unter dem Dashboard ausgewiesen, statt geraten zu werden.
 
 - Azure liefert kein Erstellungsdatum für die Suite-Zugehörigkeit eines Points. Der Trend rechnet deshalb mit den heute vorhandenen Points über den gesamten Zeitraum; später hinzugefügte Points erscheinen rückwirkend als „Not run“, entfernte fehlen ganz.
 - Von „Reset to active“ ist nur der letzte Zeitpunkt bekannt. Frühere Resets innerhalb des Zeitraums können nicht nachgebildet werden.

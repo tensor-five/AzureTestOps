@@ -30,7 +30,8 @@ export function toTestPoint(value: unknown, fallbackSuiteId: number): TestPoint 
     lastResultId: readNumber(lastResult.id),
     lastOutcome: directOutcome ?? lastResultOutcome,
     pointState: typeof candidate.state === 'string' ? candidate.state : null,
-    lastResetToActive: typeof candidate.lastResetToActive === 'string' ? candidate.lastResetToActive : null
+    lastResetToActive: typeof candidate.lastResetToActive === 'string' ? candidate.lastResetToActive : null,
+    ...optional('tester', readDisplayName(candidate.assignedTo) ?? readDisplayName(candidate.tester))
   };
 }
 
@@ -87,8 +88,27 @@ export function toTestResult(value: unknown): TestResult | null {
     pointId: readNumber((candidate.testPoint as { id?: unknown } | undefined)?.id),
     outcome: typeof candidate.outcome === "string" ? candidate.outcome : "Unspecified",
     completedDate: typeof candidate.completedDate === "string" ? candidate.completedDate : null,
-    ...(typeof candidate.state === 'string' ? { state: candidate.state } : {})
+    ...(typeof candidate.state === 'string' ? { state: candidate.state } : {}),
+    ...optional('runBy', readDisplayName(candidate.runBy)),
+    ...optional('durationMs', readDuration(candidate.durationInMs))
   };
+}
+
+/** Adds a field only when Azure supplied it, so older payload shapes stay unchanged. */
+function optional<K extends string, V>(key: K, value: V | null): { [P in K]?: V } {
+  return (value === null ? {} : { [key]: value }) as { [P in K]?: V };
+}
+
+function readDisplayName(value: unknown): string | null {
+  if (!value || typeof value !== 'object') return null;
+  const name = (value as { displayName?: unknown }).displayName;
+  return typeof name === 'string' && name.trim() ? name.trim() : null;
+}
+
+function readDuration(value: unknown): number | null {
+  const duration = readNumber(value);
+  // Outcomes set directly in the grid or by this tool carry 0 ms; that is "no timing", not an instant run.
+  return duration !== null && duration > 0 ? duration : null;
 }
 
 export function readNumber(value: unknown): number | null {

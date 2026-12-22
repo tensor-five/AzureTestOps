@@ -70,6 +70,17 @@ describe('loadTestStatisticsSource', () => {
     expect(source.loadedAt).toBe(now.toISOString());
   });
 
+  it('passes executor, duration, assigned tester and priority through to the dashboard', async () => {
+    const d = deps({ results: [result(1, { runBy: 'Anna', durationMs: 1200 })] });
+    d.testCaseHydration.hydrateTestCases = vi.fn(async () => new Map([[100, { ...hydration('Login'), priority: 1 }]]));
+    vi.mocked(d.testManagement.loadPointsForSuite).mockImplementation(async (_plan: number, suite: number) =>
+      suite === 2 ? [point(21, 2, 100, { tester: 'Ben' })] : []);
+    const source = await loadTestStatisticsSource(set, d);
+    expect(source.results).toEqual([{ pointId: 21, outcome: 'Passed', completedDate: '2026-12-20T08:00:00Z', runBy: 'Anna', durationMs: 1200 }]);
+    expect(source.points[0]).toMatchObject({ tester: 'Ben' });
+    expect(source.testCases['100']).toEqual({ title: 'Login', linkedToQueryItem: false, priority: 1 });
+  });
+
   it('never moves a result of a removed point to another configuration and counts only recent gaps', async () => {
     const source = await loadTestStatisticsSource(set, deps({ results: [
       result(1, { pointId: 99, suiteId: 2, workItemId: 100 }),
