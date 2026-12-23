@@ -1,4 +1,5 @@
 import { sanitizeMatrixConfig, type MatrixConfig } from "../../domain/release-matrix/matrix-config.js";
+import { sanitizeStatisticsLayout, type StatisticsLayout } from "../../domain/test-statistics/statistics-layout.js";
 import { sanitizeStatisticsPreference, type StatisticsPreference } from "../../domain/test-statistics/statistics-preference.js";
 import { sanitizeSetColorRules, type SetColorRulesBySetId } from "./color-rule-preference.js";
 
@@ -103,6 +104,8 @@ export type UserPreferences = {
   setColorRules?: SetColorRulesBySetId;
   setReleaseMatrices?: Record<string, MatrixConfig>;
   setStatistics?: Record<string, StatisticsPreference>;
+  /** Dashboard widget layout, shared by every set. */
+  statisticsLayout?: StatisticsLayout;
   updatedAt?: string;
 };
 
@@ -202,6 +205,11 @@ export function sanitizeUserPreferences(value: unknown): UserPreferences {
       if (id.trim() && value) statistics[id.trim()] = value;
     }
     next.setStatistics = statistics;
+  }
+
+  const statisticsLayout = sanitizeStatisticsLayout(candidate.statisticsLayout);
+  if (statisticsLayout) {
+    next.statisticsLayout = statisticsLayout;
   }
 
   if (typeof candidate.updatedAt === "string") {

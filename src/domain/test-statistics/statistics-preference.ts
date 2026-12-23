@@ -9,6 +9,8 @@ export type StatisticsPreference = {
   includeChildren: boolean;
   /** `null` means every configuration. */
   configurationId: number | null;
+  /** Due day (YYYY-MM-DD) for the burndown's ideal line. */
+  burndownTarget?: string;
 };
 
 export const DEFAULT_STATISTICS_PREFERENCE: StatisticsPreference = { days: 14, includeChildren: true, configurationId: null };
@@ -23,6 +25,7 @@ export function sanitizeStatisticsPreference(value: unknown): StatisticsPreferen
   if (STATISTICS_PERIODS.includes(raw.days as StatisticsPeriod)) next.days = raw.days as StatisticsPeriod;
   if (typeof raw.includeChildren === 'boolean') next.includeChildren = raw.includeChildren;
   if (isPositiveInt(raw.configurationId)) next.configurationId = raw.configurationId;
+  if (typeof raw.burndownTarget === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.burndownTarget)) next.burndownTarget = raw.burndownTarget;
   return next;
 }
 

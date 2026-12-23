@@ -1,4 +1,6 @@
 import { buildDayWindow, daysBetween, shiftDayKey } from './day-window.js';
+import { indexResults, type DatedResult } from './dated-results.js';
+import { computeInsights, emptyInsights, type TestInsights } from './test-insights.js';
 import {
   emptyOutcomeCounts,
   outcomeCategory,
@@ -35,6 +37,8 @@ export type TestStatisticsOptions = {
    * older, carried-over result may have started even earlier.
    */
   historyStartKey?: string;
+  /** Due day for the burndown's ideal line. */
+  burndownTarget?: string | null;
 };
 
 export type DailyOutcomeCounts = { day: string; counts: OutcomeCounts };
@@ -81,9 +85,9 @@ export type TestStatistics = {
   failedWithoutBug: { available: boolean; items: FailedWithoutBug[] };
   forecast: ExecutionForecast;
   configurations: Array<{ id: number; name: string }>;
+  insights: TestInsights;
 };
 
-type DatedResult = StatisticsResult & { instant: number; day: string; category: OutcomeCategory };
 
 const DEFAULT_STALE_AFTER_DAYS = 7;
 const DEFAULT_FLAKY_LIMIT = 10;
@@ -131,7 +135,11 @@ export function computeTestStatistics(input: TestStatisticsInput, options: TestS
     stale: staleCounts(points, options.todayKey, staleAfterDays, resultsByPoint),
     failedWithoutBug: { available: input.bugLinksAvailable, items: input.bugLinksAvailable ? failedWithoutBug(points, resultsByPoint, input.testCases, options.historyStartKey) : [] },
     forecast: totalOf(current) === 0 ? { status: 'empty' } : forecast(start.notRun, current.notRun, options.days, options.todayKey),
-    configurations: configurations(scopedPoints)
+    configurations: configurations(scopedPoints),
+    insights: computeInsights({
+      points, resultsByPoint, testCases: input.testCases, days, todayKey: options.todayKey,
+      openPerDay: trend.map(entry => entry.counts.notRun), burndownTarget: options.burndownTarget
+    })
   };
 }
 
@@ -151,7 +159,7 @@ function emptyStatistics(days: string[], thresholdDays: number, bugLinksAvailabl
     suite: null, days, trend, start: emptyOutcomeCounts(), current: emptyOutcomeCounts(),
     activity: days.map(day => ({ day, counts: emptyOutcomeCounts() })), childSuites: [],
     flaky: { total: 0, items: [] }, stale: { thresholdDays, neverRun: 0, notExecutedRecently: 0 },
-    failedWithoutBug: { available: bugLinksAvailable, items: [] }, forecast: { status: 'empty' }, configurations: []
+    failedWithoutBug: { available: bugLinksAvailable, items: [] }, forecast: { status: 'empty' }, configurations: [], insights: emptyInsights(days)
   };
 }
 
@@ -176,21 +184,6 @@ function subtreeIds(rootId: number, childrenByParent: Map<number, StatisticsSuit
     for (const child of childrenByParent.get(id) ?? []) stack.push(child.id);
   }
   return ids;
-}
-
-function indexResults(results: readonly StatisticsResult[], dayKeyOf: (iso: string) => string | null): Map<number, DatedResult[]> {
-  const byPoint = new Map<number, DatedResult[]>();
-  for (const result of results) {
-    const instant = Date.parse(result.completedDate);
-    const day = dayKeyOf(result.completedDate);
-    if (!Number.isFinite(instant) || day === null) continue;
-    const list = byPoint.get(result.pointId) ?? [];
-    list.push({ ...result, instant, day, category: outcomeCategory(result.outcome) });
-    byPoint.set(result.pointId, list);
-  }
-  // Sort on the absolute instant, never on local strings, so DST shifts cannot reorder results.
-  for (const list of byPoint.values()) list.sort((left, right) => left.instant - right.instant);
-  return byPoint;
 }
 
 function stateAt(point: StatisticsPoint, day: string, isLastDay: boolean, resultsByPoint: Map<number, DatedResult[]>,

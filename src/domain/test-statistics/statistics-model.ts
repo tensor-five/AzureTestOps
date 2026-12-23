@@ -18,6 +18,8 @@ export type StatisticsPoint = {
   currentOutcome: Outcome;
   /** Latest reset to active; earlier resets are not exposed by Azure. */
   lastResetToActive: string | null;
+  /** Tester assigned to the point, when known. */
+  tester?: string | null;
 };
 
 /** One completed execution of a test point. */
@@ -25,6 +27,10 @@ export type StatisticsResult = {
   pointId: number;
   outcome: Outcome;
   completedDate: string;
+  /** Person who executed the result, when known. */
+  runBy?: string | null;
+  /** Execution duration in milliseconds, when known. */
+  durationMs?: number | null;
 };
 
 export type StatisticsSuite = {
@@ -39,6 +45,8 @@ export type StatisticsTestCase = {
   title: string;
   /** True when a Related link points to a work item of the set's saved query. */
   linkedToQueryItem: boolean;
+  /** Azure priority 1 (highest) to 4, when set. */
+  priority?: number | null;
 };
 
 export function emptyOutcomeCounts(): OutcomeCounts {

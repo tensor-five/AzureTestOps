@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TestStatisticsSource } from '../../application/dto/test-statistics.dto.js';
 import { buildClientPortsStub, WithClientPorts } from '../../app/composition/test-client-ports.js';
 import { StatisticsPane, type StatisticsRefreshState } from './statistics-pane.js';
+import { DEFAULT_STATISTICS_LAYOUT } from '../../application/use-cases/compute-statistics-view.use-case.js';
+import { statisticsLayoutStore } from './statistics-layout-store.js';
 import { statisticsPreferenceStore } from './statistics-preference-store.js';
 import { niceMax } from './stacked-chart.js';
 import { formatFullDayKey, formatSignedDelta } from './statistics-format.js';
@@ -47,7 +49,14 @@ function mount(load: (setId: string, signal?: AbortSignal) => Promise<TestStatis
   return { view, load: ports.testStatistics!.load as ReturnType<typeof vi.fn> };
 }
 
-beforeEach(() => statisticsPreferenceStore.clearForTests());
+const ALL_VISIBLE = { ...DEFAULT_STATISTICS_LAYOUT, widgets: DEFAULT_STATISTICS_LAYOUT.widgets.map(widget => ({ ...widget, visible: true })) };
+
+beforeEach(() => {
+  statisticsPreferenceStore.clearForTests();
+  statisticsLayoutStore.clearForTests();
+  // The classic dashboard tests look at every widget; layout behaviour has its own tests in statistics-widgets.spec.tsx.
+  statisticsLayoutStore.save(ALL_VISIBLE);
+});
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('StatisticsPane', () => {
@@ -71,7 +80,8 @@ describe('StatisticsPane', () => {
 
     const unlinked = screen.getByText('Failed ohne Bug-Verknüpfung').closest('article')!;
     expect(within(unlinked).getByText('failed seit 18.12.')).toBeTruthy();
-    expect(within(unlinked).getByText('Nie ausgeführt').nextSibling?.textContent).toBe('1');
+    const stale = screen.getByText('Liegengeblieben').closest('article')!;
+    expect(within(stale).getByText('Nie ausgeführt').nextSibling?.textContent).toBe('1');
   });
 
   it('persists the selected suite, period, configuration and sub-suite option per set', async () => {
@@ -79,7 +89,7 @@ describe('StatisticsPane', () => {
     mount(async () => source());
     await screen.findByText('Outcome-Trend');
 
-    fireEvent.click(screen.getByRole('button', { name: /Regression/ }));
+    fireEvent.click(within(screen.getByText('Unter-Suites im Vergleich').closest('article')!).getByRole('button', { name: /Regression/ }));
     expect((screen.getByLabelText('Suite') as HTMLSelectElement).value).toBe('3');
     expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ suiteId: 3 }), { scopeKey: 'set-a' });
     expect(screen.getByText('Diese Suite hat keine Unter-Suites.')).toBeTruthy();

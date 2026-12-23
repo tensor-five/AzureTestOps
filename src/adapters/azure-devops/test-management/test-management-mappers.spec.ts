@@ -28,6 +28,18 @@ describe('shared Azure test mappings', () => {
     expect(toTestResult({ id: 5, testRun: { id: 10 }, testCase: { id: 201 }, testCaseReferenceId: 999,
       testPoint: { id: 21 }, outcome: 'Passed' })).toMatchObject({ workItemId: 201, suiteId: null, pointId: 21 });
   });
+  it('reads executor, duration and assigned tester only when Azure supplies them', () => {
+    const raw = { id: 5, testRun: { id: 10 }, testCase: { id: 201 }, outcome: 'Passed' };
+    expect(toTestResult({ ...raw, runBy: { displayName: ' Anna Muster ' }, durationInMs: 1500 }))
+      .toMatchObject({ runBy: 'Anna Muster', durationMs: 1500 });
+    const bare = toTestResult({ ...raw, runBy: { displayName: '' }, durationInMs: -1 });
+    expect(bare).not.toHaveProperty('runBy');
+    expect(bare).not.toHaveProperty('durationMs');
+    expect(toTestResult({ ...raw, durationInMs: 0 })).not.toHaveProperty('durationMs');
+    expect(toTestPoint({ id: 21, testCase: { id: 201 }, assignedTo: { displayName: 'Ben' } }, 5)).toMatchObject({ tester: 'Ben' });
+    expect(toTestPoint({ id: 21, testCase: { id: 201 }, tester: { displayName: 'Clara' } }, 5)).toMatchObject({ tester: 'Clara' });
+    expect(toTestPoint({ id: 21, testCase: { id: 201 } }, 5)).not.toHaveProperty('tester');
+  });
   it.each([undefined, null, '', ' ', 'unknown', Infinity])('does not infer numeric identity from %s', value => {
     expect(readNumber(value)).toBeNull();
   });

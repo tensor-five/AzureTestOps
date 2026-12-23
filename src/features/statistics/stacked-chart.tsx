@@ -130,7 +130,7 @@ export function niceMax(value: number): number {
   return step * 4;
 }
 
-function useContainerWidth<T extends HTMLElement>(): [number, React.RefCallback<T>] {
+export function useContainerWidth<T extends HTMLElement>(): [number, React.RefCallback<T>] {
   const [width, setWidth] = React.useState(DEFAULT_WIDTH);
   const observer = React.useRef<ResizeObserver | null>(null);
   const ref = React.useCallback((node: T | null) => {

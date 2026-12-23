@@ -63,7 +63,11 @@ export async function loadTestStatisticsSource(set: Set, deps: LoadTestStatistic
 
   const testCases: Record<string, StatisticsTestCase> = {};
   for (const [id, data] of hydration)
-    testCases[String(id)] = { title: data.title, linkedToQueryItem: query.ids !== null && data.relatedIds.some(related => query.ids!.has(related)) };
+    testCases[String(id)] = {
+      title: data.title,
+      linkedToQueryItem: query.ids !== null && data.relatedIds.some(related => query.ids!.has(related)),
+      ...(data.priority !== null ? { priority: data.priority } : {})
+    };
 
   const cutoff = now.getTime() - STATISTICS_HISTORY_DAYS * DAY_MS;
   const attributed = attributeResults(points, history.results, new Set(suites.map(suite => suite.id)), cutoff);
@@ -102,7 +106,8 @@ function toStatisticsPoint(point: TestPoint): StatisticsPoint {
     configurationId: point.configurationId,
     configurationName: point.configurationName,
     currentOutcome: isActiveTestPoint(point) ? NOT_RUN : point.lastOutcome ?? NOT_RUN,
-    lastResetToActive: point.lastResetToActive ?? null
+    lastResetToActive: point.lastResetToActive ?? null,
+    ...(point.tester ? { tester: point.tester } : {})
   };
 }
 
@@ -125,7 +130,11 @@ function attributeResults(points: readonly TestPoint[], results: readonly TestRe
       if (result.suiteId !== null && suiteIds.has(result.suiteId) && Date.parse(result.completedDate) >= cutoff) unmatched++;
       continue;
     }
-    attributed.set(`${result.runId}:${result.resultId}`, { pointId, outcome: result.outcome, completedDate: result.completedDate });
+    attributed.set(`${result.runId}:${result.resultId}`, {
+      pointId, outcome: result.outcome, completedDate: result.completedDate,
+      ...(result.runBy ? { runBy: result.runBy } : {}),
+      ...(result.durationMs !== undefined && result.durationMs !== null ? { durationMs: result.durationMs } : {})
+    });
   }
   return { results: [...attributed.values()], unmatched };
 }

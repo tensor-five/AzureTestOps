@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { DEFAULT_STATISTICS_LAYOUT } from '../../../domain/test-statistics/statistics-layout.js';
 import { LowdbUserPreferencesAdapter } from './lowdb-user-preferences.adapter.js';
 
 describe('statistics preference persistence', () => {
@@ -25,6 +26,26 @@ describe('statistics preference persistence', () => {
       await adapter.mergePreferences({ setStatistics: { first: {} } } as never);
       expect((await adapter.getPreferences()).setStatistics?.first).toBeUndefined();
       expect((await adapter.getPreferences()).setStatistics?.second).toBeDefined();
+    } finally {
+      vi.unstubAllEnvs();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('stores one widget layout for every set next to the per-set selections', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'statistics-layout-'));
+    const file = path.join(dir, 'preferences.json');
+    try {
+      const adapter = new LowdbUserPreferencesAdapter(file, 'user');
+      const layout = { ...DEFAULT_STATISTICS_LAYOUT, personalTester: 'Anna', widgets: [{ id: 'trend' as const, visible: true, width: 6 as const }] };
+      await adapter.mergePreferences({ statisticsLayout: layout, setStatistics: { first: { days: 7, includeChildren: true, configurationId: null } } });
+      await adapter.mergePreferences({ setStatistics: { second: { days: 30, includeChildren: true, configurationId: null } } });
+      const saved = await new LowdbUserPreferencesAdapter(file, 'user').getPreferences();
+      expect(saved.statisticsLayout?.personalTester).toBe('Anna');
+      expect(saved.statisticsLayout?.widgets[0]).toEqual({ id: 'trend', visible: true, width: 6 });
+      expect(saved.statisticsLayout?.widgets).toHaveLength(DEFAULT_STATISTICS_LAYOUT.widgets.length);
+      expect(Object.keys(saved.setStatistics ?? {})).toEqual(['first', 'second']);
     } finally {
       vi.unstubAllEnvs();
       await rm(dir, { recursive: true, force: true });
