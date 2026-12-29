@@ -1,7 +1,9 @@
 import { daysBetween } from './day-window.js';
 import type { DatedResult } from './dated-results.js';
 import {
+  addOutcome,
   emptyOutcomeCounts,
+  totalOf,
   outcomeCategory,
   type OutcomeCategory,
   type OutcomeCounts,
@@ -139,7 +141,7 @@ function testers(input: InsightInput, windowResults: readonly WindowResult[]): T
   };
   for (const { point, result } of windowResults) {
     const entry = entryFor(result.runBy ?? UNKNOWN_PERSON);
-    entry.counts[result.category] += 1;
+    addOutcome(entry.counts, result.category);
     entry.total += 1;
     entry.cases.add(point.workItemId);
     entry.days.add(result.day);
@@ -186,7 +188,7 @@ function assignments(points: readonly StatisticsPoint[]): AssignmentStatistics[]
   for (const point of points) {
     const name = point.tester ?? UNKNOWN_PERSON;
     const counts = byName.get(name) ?? emptyOutcomeCounts();
-    counts[outcomeCategory(point.currentOutcome)] += 1;
+    addOutcome(counts, outcomeCategory(point.currentOutcome));
     byName.set(name, counts);
   }
   return [...byName].map(([name, counts]) => ({ name, counts, total: sum(counts) }))
@@ -237,7 +239,7 @@ function byPriority(points: readonly StatisticsPoint[], testCases: Readonly<Reco
     const priority = testCases[String(point.workItemId)]?.priority ?? null;
     const key = priority === null ? 'none' : String(priority);
     const group = groups.get(key) ?? { key, label: priority === null ? 'Ohne Priorität' : `Priorität ${priority}`, counts: emptyOutcomeCounts() };
-    group.counts[outcomeCategory(point.currentOutcome)] += 1;
+    addOutcome(group.counts, outcomeCategory(point.currentOutcome));
     groups.set(key, group);
   }
   return [...groups.values()].sort((left, right) => (left.key === 'none' ? 1 : 0) - (right.key === 'none' ? 1 : 0) || left.key.localeCompare(right.key));
@@ -249,7 +251,7 @@ function byConfiguration(points: readonly StatisticsPoint[]): GroupedOutcomeCoun
     const key = point.configurationId === null ? 'none' : String(point.configurationId);
     const label = point.configurationName ?? (point.configurationId === null ? 'Ohne Konfiguration' : `#${point.configurationId}`);
     const group = groups.get(key) ?? { key, label, counts: emptyOutcomeCounts() };
-    group.counts[outcomeCategory(point.currentOutcome)] += 1;
+    addOutcome(group.counts, outcomeCategory(point.currentOutcome));
     groups.set(key, group);
   }
   return [...groups.values()].sort((left, right) => left.label.localeCompare(right.label) || left.key.localeCompare(right.key));
@@ -274,7 +276,7 @@ function titleOf(testCases: Readonly<Record<string, StatisticsTestCase>>, workIt
 }
 
 function sum(counts: OutcomeCounts): number {
-  return counts.notRun + counts.passed + counts.failed + counts.notApplicable + counts.other;
+  return totalOf(counts);
 }
 
 /** Named people first, alphabetically; the unknown bucket last. */

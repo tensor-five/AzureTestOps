@@ -72,6 +72,26 @@ describe('statistics widgets', () => {
     expect(screen.queryByRole('heading', { name: 'Flaky Tests' })).toBeNull();
   });
 
+  it('names Blocked, Paused and outcomes Azure adds later in trend and activity instead of a catch-all bucket', async () => {
+    statisticsLayoutStore.save(layoutWith(['trend', 'activity']));
+    const base = source();
+    await mount(source({
+      points: [...base.points, { pointId: 15, workItemId: 104, suiteId: 1, configurationId: 1, configurationName: 'Windows', currentOutcome: 'Paused', lastResetToActive: null }],
+      results: [...base.results,
+        { pointId: 13, outcome: 'Blocked', completedDate: '2026-12-21T09:00:00Z', runBy: 'Ben' },
+        { pointId: 14, outcome: 'Quarantined', completedDate: '2026-12-21T10:00:00Z', runBy: 'Ben' }]
+    }));
+    const trendLegend = within(widget('Outcome-Trend')).getByRole('list', { name: 'Legende' });
+    expect(within(trendLegend).getAllByRole('listitem').map(item => item.textContent))
+      // Points 13 and 14 ended 21.12. as Blocked and Quarantined, point 15 is Paused today.
+      .toEqual(['Not run', 'Passed', 'Failed', 'Not applicable', 'Blocked', 'Paused', 'Quarantined']);
+    expect(screen.getByRole('img', { name: /^Outcome-Trend: .*Blocked 0, Paused 1, Quarantined 0 am 22\.12\./ })).toBeTruthy();
+    const activityLegend = within(widget('Testaktivität')).getByRole('list', { name: 'Legende' });
+    expect(within(activityLegend).getAllByRole('listitem').map(item => item.textContent))
+      .toEqual(['Passed', 'Failed', 'Not applicable', 'Blocked', 'Quarantined']);
+    expect(document.body.textContent).not.toMatch(/\bOther\b/);
+  });
+
   it('shows, sizes, reorders and resets widgets from the customize panel and persists the shared layout', async () => {
     const save = vi.spyOn(statisticsLayoutStore, 'save');
     await mount();

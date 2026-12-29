@@ -1,16 +1,26 @@
 import * as React from 'react';
-import type { DailyOutcomeCounts, OutcomeCategory } from '../../application/use-cases/compute-statistics-view.use-case.js';
+import {
+  countOf,
+  isKnownOutcomeCategory,
+  outcomeCategoriesIn,
+  outcomeLabel,
+  type DailyOutcomeCounts,
+  type OutcomeCategory,
+  type OutcomeCounts
+} from '../../application/use-cases/compute-statistics-view.use-case.js';
 import { formatDayKey } from './statistics-format.js';
 
 export type ChartSeries = { key: OutcomeCategory; label: string };
 
-export const OUTCOME_SERIES: readonly ChartSeries[] = [
-  { key: 'notRun', label: 'Not run' },
-  { key: 'passed', label: 'Passed' },
-  { key: 'failed', label: 'Failed' },
-  { key: 'notApplicable', label: 'Not applicable' },
-  { key: 'other', label: 'Other' }
-];
+/** Series for the given counts: the Azure trend's four core outcomes always, every other outcome by its own name when it occurs. */
+export function outcomeSeries(countsList: readonly OutcomeCounts[], options: { includeNotRun?: boolean } = {}): ChartSeries[] {
+  return outcomeCategoriesIn(countsList, options).map(key => ({ key, label: outcomeLabel(key) }));
+}
+
+/** Fill class for an outcome; an outcome Azure adds later shares a neutral color but keeps its own label. */
+export function outcomeFillClass(category: OutcomeCategory): string {
+  return `statistics-fill-${isKnownOutcomeCategory(category) ? category : 'unrecognized'}`;
+}
 
 const MARGIN = { top: 12, right: 12, bottom: 28, left: 40 };
 const DEFAULT_WIDTH = 880;
@@ -31,7 +41,7 @@ export function StackedChart({ data, series, mode, height, label, unit }: Props)
   const [hover, setHover] = React.useState<number | null>(null);
   const plotWidth = Math.max(width - MARGIN.left - MARGIN.right, 10);
   const plotHeight = height - MARGIN.top - MARGIN.bottom;
-  const totals = data.map(day => series.reduce((sum, entry) => sum + day.counts[entry.key], 0));
+  const totals = data.map(day => series.reduce((sum, entry) => sum + countOf(day.counts, entry.key), 0));
   const yMax = niceMax(Math.max(0, ...totals));
   const ticks = [0, 1, 2, 3, 4].map(step => (yMax / 4) * step);
   const slot = data.length > 0 ? plotWidth / data.length : plotWidth;
@@ -43,7 +53,7 @@ export function StackedChart({ data, series, mode, height, label, unit }: Props)
     let base = 0;
     return series.map(entry => {
       const from = base;
-      base += day.counts[entry.key];
+      base += countOf(day.counts, entry.key);
       return { from, to: base };
     });
   });
@@ -56,7 +66,7 @@ export function StackedChart({ data, series, mode, height, label, unit }: Props)
   };
 
   const summary = data.length > 0
-    ? `${label}: ${series.map(entry => `${entry.label} ${data[data.length - 1].counts[entry.key]}`).join(', ')} am ${formatDayKey(data[data.length - 1].day)}.`
+    ? `${label}: ${series.map(entry => `${entry.label} ${countOf(data[data.length - 1].counts, entry.key)}`).join(', ')} am ${formatDayKey(data[data.length - 1].day)}.`
     : `${label}: keine Daten.`;
 
   return (
@@ -71,10 +81,10 @@ export function StackedChart({ data, series, mode, height, label, unit }: Props)
           ))}
           {mode === 'area'
             ? series.map((entry, layer) => (
-                <path key={entry.key} className={`statistics-fill-${entry.key}`} d={areaPath(stacks.map(stack => stack[layer]), xOf, yOf)} />
+                <path key={entry.key} className={outcomeFillClass(entry.key)} d={areaPath(stacks.map(stack => stack[layer]), xOf, yOf)} />
               ))
             : stacks.map((stack, index) => stack.map((segment, layer) => segment.to > segment.from ? (
-                <rect key={`${index}-${series[layer].key}`} className={`statistics-fill-${series[layer].key}`}
+                <rect key={`${index}-${series[layer].key}`} className={outcomeFillClass(series[layer].key)}
                   x={xOf(index) - Math.min(slot * 0.6, 24) / 2} width={Math.min(slot * 0.6, 24)}
                   y={yOf(segment.to)} height={Math.max(yOf(segment.from) - yOf(segment.to) - 1, 1)} rx={2} />
               ) : null))}
@@ -93,7 +103,7 @@ export function StackedChart({ data, series, mode, height, label, unit }: Props)
           style={{ left: Math.min(MARGIN.left + xOf(hover) + 12, Math.max(width - 190, 0)), top: MARGIN.top }}>
           <strong>{formatDayKey(data[hover].day)}</strong>
           {[...series].reverse().map(entry => (
-            <span key={entry.key}><i className={`statistics-swatch statistics-fill-${entry.key}`} aria-hidden="true" />{entry.label}<b>{data[hover].counts[entry.key]}</b></span>
+            <span key={entry.key}><i className={`statistics-swatch ${outcomeFillClass(entry.key)}`} aria-hidden="true" />{entry.label}<b>{countOf(data[hover].counts, entry.key)}</b></span>
           ))}
           <span className="statistics-chart-tooltip-total">{unit}<b>{totals[hover]}</b></span>
         </div>
@@ -106,7 +116,7 @@ export function ChartLegend({ series }: { series: readonly ChartSeries[] }): Rea
   return (
     <ul className="statistics-legend" aria-label="Legende">
       {series.map(entry => (
-        <li key={entry.key}><i className={`statistics-swatch statistics-fill-${entry.key}`} aria-hidden="true" />{entry.label}</li>
+        <li key={entry.key}><i className={`statistics-swatch ${outcomeFillClass(entry.key)}`} aria-hidden="true" />{entry.label}</li>
       ))}
     </ul>
   );

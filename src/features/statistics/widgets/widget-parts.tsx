@@ -1,14 +1,15 @@
 import * as React from 'react';
-import { percentOf, totalOf, type OutcomeCounts } from '../../../application/use-cases/compute-statistics-view.use-case.js';
-import { OUTCOME_SERIES } from '../stacked-chart.js';
+import { countOf, percentOf, totalOf, type OutcomeCounts } from '../../../application/use-cases/compute-statistics-view.use-case.js';
+import { outcomeFillClass, outcomeSeries } from '../stacked-chart.js';
 import { formatPercent } from '../statistics-format.js';
 
 /** Horizontal stacked outcome bar; segments use the shared outcome colors. */
 export function OutcomeBar({ counts, includeNotRun = true }: { counts: OutcomeCounts; includeNotRun?: boolean }): React.ReactElement {
   return (
     <span className="statistics-suite-bar" aria-hidden="true">
-      {OUTCOME_SERIES.filter(series => includeNotRun || series.key !== 'notRun').map(series => counts[series.key] > 0
-        ? <span key={series.key} className={`statistics-fill-${series.key}`} style={{ flexGrow: counts[series.key] }} /> : null)}
+      {outcomeSeries([counts], { includeNotRun }).map(series => countOf(counts, series.key) > 0
+        ? <span key={series.key} className={outcomeFillClass(series.key)} style={{ flexGrow: countOf(counts, series.key) }}
+          title={`${series.label}: ${countOf(counts, series.key)}`} /> : null)}
     </span>
   );
 }

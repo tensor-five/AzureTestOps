@@ -6,6 +6,7 @@ import type { TestStatisticsSource } from '../dto/test-statistics.dto.js';
 
 export type { TestStatistics, DailyOutcomeCounts, ExecutionForecast } from '../../domain/test-statistics/compute-test-statistics.js';
 export type { OutcomeCategory, OutcomeCounts } from '../../domain/test-statistics/statistics-model.js';
+export { countOf, isKnownOutcomeCategory, outcomeCategoriesIn, outcomeLabel } from '../../domain/test-statistics/statistics-model.js';
 export {
   DEFAULT_STATISTICS_PREFERENCE,
   STATISTICS_PERIODS,

@@ -1,11 +1,9 @@
 import * as React from 'react';
 import { percentOf, runCount, totalOf, type OutcomeCounts, type TestStatistics } from '../../../application/use-cases/compute-statistics-view.use-case.js';
 import { BurndownChart } from '../burndown-chart.js';
-import { ChartLegend, OUTCOME_SERIES, StackedChart } from '../stacked-chart.js';
+import { ChartLegend, outcomeSeries, StackedChart } from '../stacked-chart.js';
 import { formatDayKey, formatFullDayKey, formatPercent, formatSignedDelta } from '../statistics-format.js';
 import type { WidgetContext } from './widget-context.js';
-
-const ACTIVITY_SERIES = OUTCOME_SERIES.filter(series => series.key !== 'notRun');
 
 export function KpisWidget({ context }: { context: WidgetContext }): React.ReactElement {
   const { statistics, since } = context;
@@ -50,19 +48,21 @@ function forecastTile(statistics: TestStatistics) {
 }
 
 export function TrendWidget({ context }: { context: WidgetContext }): React.ReactElement {
+  const series = outcomeSeries(context.statistics.trend.map(day => day.counts));
   return (
     <>
-      <StackedChart data={context.statistics.trend} series={OUTCOME_SERIES} mode="area" height={280} label="Outcome-Trend" unit="Test Points" />
-      <ChartLegend series={OUTCOME_SERIES} />
+      <StackedChart data={context.statistics.trend} series={series} mode="area" height={280} label="Outcome-Trend" unit="Test Points" />
+      <ChartLegend series={series} />
     </>
   );
 }
 
 export function ActivityWidget({ context }: { context: WidgetContext }): React.ReactElement {
+  const series = outcomeSeries(context.statistics.activity.map(day => day.counts), { includeNotRun: false });
   return (
     <>
-      <StackedChart data={context.statistics.activity} series={ACTIVITY_SERIES} mode="bar" height={200} label="Testaktivität" unit="Results" />
-      <ChartLegend series={ACTIVITY_SERIES} />
+      <StackedChart data={context.statistics.activity} series={series} mode="bar" height={200} label="Testaktivität" unit="Results" />
+      <ChartLegend series={series} />
     </>
   );
 }

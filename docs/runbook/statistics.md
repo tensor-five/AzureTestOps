@@ -43,6 +43,8 @@ Das Layout ist persönlich und gilt für alle Sets. Es liegt in `~/.azure-testop
 | Liegengeblieben | Struktur | Nie bzw. seit 7+ Tagen nicht ausgeführte Points |
 | Ausführungsdauer | Struktur | Median und Summe von `durationInMs` der Results im Zeitraum, langsamste Testfälle nach Median |
 
+**Outcomes:** Jedes Outcome, das Azure meldet, ist eine eigene Kategorie mit eigenem Namen und eigener Farbe, wie auf den anderen Screens; einen Sammeltopf „Other“ gibt es nicht. Erfasst werden Not run, Passed, Failed, Not applicable, Blocked, Paused, In progress, Inconclusive, Not executed, Timeout, Aborted, Warning, Error und Not impacted. Unspecified, None und Active zählen wie bei Azure als Not run. Die ersten vier Kategorien stehen immer in der Legende, die übrigen nur, wenn sie im angezeigten Zeitraum vorkommen. Ein Outcome, das Azure künftig neu einführt, erscheint unter seinem Azure-Namen in einer neutralen Farbe.
+
 Ohne Namen gemeldete Results erscheinen als „Ohne Angabe“, Points ohne Tester als „Nicht zugewiesen“. Liefert Azure keine Dauer, sagt das Widget das ausdrücklich, statt 0 anzuzeigen.
 
 ## Kennzahlen

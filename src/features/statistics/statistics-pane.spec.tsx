@@ -69,7 +69,7 @@ describe('StatisticsPane', () => {
     expect(within(kpi('Run %')).getByText('75')).toBeTruthy();
     expect(within(kpi('Passed %')).getByText('25')).toBeTruthy();
     expect(within(kpi('Failed %')).getByText('25')).toBeTruthy();
-    expect(screen.getByRole('img', { name: /Outcome-Trend: Not run 1, Passed 1, Failed 1, Not applicable 1, Other 0 am 22\.12\./ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /Outcome-Trend: Not run 1, Passed 1, Failed 1, Not applicable 1 am 22\.12\./ })).toBeTruthy();
     expect(screen.getByRole('img', { name: /Testaktivität/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Smoke/ }).textContent).toContain('50 % passed');
 
