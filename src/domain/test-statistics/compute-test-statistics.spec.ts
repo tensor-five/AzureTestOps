@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeTestStatistics, percentOf, runCount, type TestStatisticsInput } from './compute-test-statistics.js';
 import { buildDayWindow, daysBetween, shiftDayKey } from './day-window.js';
-import { outcomeCategory, totalOf, type StatisticsPoint } from './statistics-model.js';
+import { addOutcome, emptyOutcomeCounts, outcomeCategoriesIn, outcomeCategory, outcomeLabel, totalOf, type StatisticsPoint } from './statistics-model.js';
 
 const utcDay = (iso: string) => (Number.isFinite(Date.parse(iso)) ? new Date(iso).toISOString().slice(0, 10) : null);
 
@@ -36,10 +36,31 @@ describe('day window', () => {
 });
 
 describe('outcome categories', () => {
-  it('maps Azure outcomes onto the dashboard buckets', () => {
-    expect(['Passed', 'Failed', 'NotApplicable', 'NotRun', 'Unspecified', '', 'Blocked', 'Paused'].map(outcomeCategory))
-      .toEqual(['passed', 'failed', 'notApplicable', 'notRun', 'notRun', 'notRun', 'other', 'other']);
+  it('keeps every Azure outcome as its own category instead of a catch-all bucket', () => {
+    expect(['Passed', 'Failed', 'NotApplicable', 'NotRun', 'Unspecified', '', 'Blocked', 'Paused', 'inprogress', 'NotImpacted'].map(outcomeCategory))
+      .toEqual(['passed', 'failed', 'notApplicable', 'notRun', 'notRun', 'notRun', 'blocked', 'paused', 'inProgress', 'notImpacted']);
     expect(outcomeCategory(null)).toBe('notRun');
+    // An outcome Azure adds later keeps its own name.
+    expect(outcomeCategory(' Quarantined ')).toBe('Quarantined');
+    expect(['blocked', 'paused', 'inProgress', 'Quarantined'].map(outcomeLabel)).toEqual(['Blocked', 'Paused', 'In progress', 'Quarantined']);
+  });
+
+  it('shows the four trend outcomes always and every other outcome only when it occurs', () => {
+    const counts = emptyOutcomeCounts();
+    addOutcome(counts, 'paused');
+    addOutcome(counts, 'Quarantined', 2);
+    addOutcome(counts, 'blocked');
+    expect(outcomeCategoriesIn([emptyOutcomeCounts(), counts]))
+      .toEqual(['notRun', 'passed', 'failed', 'notApplicable', 'blocked', 'paused', 'Quarantined']);
+    expect(outcomeCategoriesIn([emptyOutcomeCounts()], { includeNotRun: false })).toEqual(['passed', 'failed', 'notApplicable']);
+    expect(totalOf(counts)).toBe(4);
+  });
+
+  it('counts outcome names that clash with object built-ins as ordinary outcomes', () => {
+    const counts = emptyOutcomeCounts();
+    for (const name of ['constructor', '__proto__', 'toString']) addOutcome(counts, outcomeCategory(name));
+    expect(totalOf(counts)).toBe(3);
+    expect(outcomeCategoriesIn([counts]).slice(4)).toEqual(['__proto__', 'constructor', 'toString']);
   });
 });
 
@@ -88,7 +109,7 @@ describe('computeTestStatistics', () => {
       ]
     }), base);
     expect(stats.trend[1].counts.passed).toBe(1);
-    expect(stats.activity[1].counts).toMatchObject({ passed: 1, failed: 1, other: 0 });
+    expect(stats.activity[1].counts).toMatchObject({ passed: 1, failed: 1, blocked: 0 });
   });
 
   it('limits the scope to the selected suite, optionally with its sub-suites, and to one configuration', () => {

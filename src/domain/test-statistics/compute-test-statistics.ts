@@ -2,6 +2,7 @@ import { buildDayWindow, daysBetween, shiftDayKey } from './day-window.js';
 import { indexResults, type DatedResult } from './dated-results.js';
 import { computeInsights, emptyInsights, type TestInsights } from './test-insights.js';
 import {
+  addOutcome,
   emptyOutcomeCounts,
   outcomeCategory,
   totalOf,
@@ -204,7 +205,7 @@ function stateAt(point: StatisticsPoint, day: string, isLastDay: boolean, result
 
 function countPoints(points: readonly StatisticsPoint[], categoryOf: (point: StatisticsPoint) => OutcomeCategory): OutcomeCounts {
   const counts = emptyOutcomeCounts();
-  for (const point of points) counts[categoryOf(point)] += 1;
+  for (const point of points) addOutcome(counts, categoryOf(point));
   return counts;
 }
 
@@ -213,7 +214,7 @@ function activityByDay(points: readonly StatisticsPoint[], days: string[], resul
   for (const point of points)
     for (const result of resultsByPoint.get(point.pointId) ?? []) {
       const counts = byDay.get(result.day);
-      if (counts) counts[result.category] += 1;
+      if (counts) addOutcome(counts, result.category);
     }
   return days.map(day => ({ day, counts: byDay.get(day)! }));
 }

@@ -3,7 +3,17 @@
   --statistics-passed: #1fa34a;
   --statistics-failed: var(--color-danger);
   --statistics-not-applicable: #f0883e;
-  --statistics-other: #8a8580;
+  --statistics-blocked: var(--color-primary);
+  --statistics-paused: #d4a72c;
+  --statistics-in-progress: #3b82f6;
+  --statistics-inconclusive: #64748b;
+  --statistics-not-executed: #a3a3a3;
+  --statistics-timeout: #b45309;
+  --statistics-aborted: #7f1d1d;
+  --statistics-warning: #eab308;
+  --statistics-error: #be123c;
+  --statistics-not-impacted: #94a3b8;
+  --statistics-unrecognized: #8a8580;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -17,7 +27,17 @@
   --statistics-not-run: #57534e;
   --statistics-passed: #22b455;
   --statistics-not-applicable: #e07a2e;
-  --statistics-other: #a8a29e;
+  --statistics-blocked: #a764dd;
+  --statistics-paused: #e3b341;
+  --statistics-in-progress: #60a5fa;
+  --statistics-inconclusive: #94a3b8;
+  --statistics-not-executed: #737373;
+  --statistics-timeout: #d97706;
+  --statistics-aborted: #b91c1c;
+  --statistics-warning: #facc15;
+  --statistics-error: #f43f5e;
+  --statistics-not-impacted: #64748b;
+  --statistics-unrecognized: #a8a29e;
 }
 .statistics-heading h2 { margin: 0; font-size: var(--text-xl, 1.25rem); }
 .statistics-heading p { margin: var(--space-1) 0 0; color: var(--color-text-secondary); font-size: var(--text-sm); }
@@ -56,7 +76,17 @@
 .statistics-fill-passed { fill: var(--statistics-passed); background: var(--statistics-passed); }
 .statistics-fill-failed { fill: var(--statistics-failed); background: var(--statistics-failed); }
 .statistics-fill-notApplicable { fill: var(--statistics-not-applicable); background: var(--statistics-not-applicable); }
-.statistics-fill-other { fill: var(--statistics-other); background: var(--statistics-other); }
+.statistics-fill-blocked { fill: var(--statistics-blocked); background: var(--statistics-blocked); }
+.statistics-fill-paused { fill: var(--statistics-paused); background: var(--statistics-paused); }
+.statistics-fill-inProgress { fill: var(--statistics-in-progress); background: var(--statistics-in-progress); }
+.statistics-fill-inconclusive { fill: var(--statistics-inconclusive); background: var(--statistics-inconclusive); }
+.statistics-fill-notExecuted { fill: var(--statistics-not-executed); background: var(--statistics-not-executed); }
+.statistics-fill-timeout { fill: var(--statistics-timeout); background: var(--statistics-timeout); }
+.statistics-fill-aborted { fill: var(--statistics-aborted); background: var(--statistics-aborted); }
+.statistics-fill-warning { fill: var(--statistics-warning); background: var(--statistics-warning); }
+.statistics-fill-error { fill: var(--statistics-error); background: var(--statistics-error); }
+.statistics-fill-notImpacted { fill: var(--statistics-not-impacted); background: var(--statistics-not-impacted); }
+.statistics-fill-unrecognized { fill: var(--statistics-unrecognized); background: var(--statistics-unrecognized); }
 .statistics-swatch { display: inline-block; flex: none; width: 0.625rem; height: 0.625rem; border-radius: 2px; }
 .statistics-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--text-xs, 0.75rem); color: var(--color-text-secondary); }
 .statistics-legend li { display: flex; align-items: center; gap: var(--space-1); }
