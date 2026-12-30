@@ -13,7 +13,7 @@ import { recordMatrixOutcome } from '../../../application/use-cases/record-matri
 import { resetMatrixPoint } from '../../../application/use-cases/reset-matrix-point.use-case.js';
 import { ApiError } from '../../../application/dto/api-error.js';
 import type { MatrixWriteDiagnostics } from '../../../application/use-cases/record-matrix-outcome-diagnostics.js';
-import { readBody, parseJsonBody, writeJson } from './route-helpers.js';
+import { readBody, loadWithCurrentStructure, parseJsonBody, sharedReadFrom, writeJson } from './route-helpers.js';
 import { registerReleaseMatrixMembershipRoute } from './release-matrix-membership-route.js';
 import { registerReleaseMatrixTagsRoute } from './release-matrix-tags-route.js';
 import type { ViewSnapshotCachePort } from '../../../application/ports/view-snapshot-cache.port.js';
@@ -31,6 +31,7 @@ export function registerReleaseMatrixRoutes(ado: AdoRuntime, sets: SetRepository
         let lock: string | null = null;
         let createdRunId: number | null = null;
         let finishSnapshotWrite: (() => void) | undefined;
+        let finishSharedWrite: ((runId?: number | null) => void) | undefined;
         const reading = !match[2] && method === 'GET';
         const providedId = req.headers?.['x-matrix-request-id'];
         const requestId = isViewReadRequestId(providedId) ? providedId : randomUUID();
@@ -79,10 +80,12 @@ export function registerReleaseMatrixRoutes(ado: AdoRuntime, sets: SetRepository
                     diagnostics?.finish('complete');
                     return true;
                 }
-                if (!ado.matrixServices) throw new Error('Release-Matrix ist in dieser Laufzeit nicht verfügbar.');
+                const { matrixServices } = ado;
+                if (!matrixServices) throw new Error('Release-Matrix ist in dieser Laufzeit nicht verfügbar.');
                 const read = snapshotCache?.beginRead(scope);
-                const options = { signal: controller.signal, diagnostics, ...selection };
-                const snapshot = await loadReleaseMatrix(planId, ado.matrixServices(context, options), options);
+                const options = { signal: controller.signal, diagnostics, sharedRead: sharedReadFrom(query), ...selection };
+                const snapshot = await loadWithCurrentStructure(() => matrixServices(context, options),
+                    services => loadReleaseMatrix(planId, services, options), controller.signal);
                 controller.signal.throwIfAborted();
                 const result = { ...snapshot, contextIdentity };
                 read?.store(result, controller.signal);
@@ -111,6 +114,7 @@ export function registerReleaseMatrixRoutes(ado: AdoRuntime, sets: SetRepository
             pending.add(key);
             lock = key;
             finishSnapshotWrite = snapshotCache?.beginWrite({ contextIdentity, planId });
+            finishSharedWrite = ado.beginTestWrite?.(context, planId);
             const writeDiagnostics: MatrixWriteDiagnostics = { event: entry => console.info('[release-matrix.write]', {
                 requestId, side: 'server', ...entry, elapsedMs: Math.round(performance.now() - writeStartedAt),
             }) };
@@ -139,6 +143,7 @@ export function registerReleaseMatrixRoutes(ado: AdoRuntime, sets: SetRepository
         }
         finally {
             finishSnapshotWrite?.();
+            finishSharedWrite?.(createdRunId);
             if (writeMetrics) {
                 try { console.info('[release-matrix.write-summary]', { requestId, side: 'server',
                     event: res.statusCode === 200 ? 'confirmed' : 'error', ...writeMetrics.snapshot() }); } catch { /* Diagnostics do not affect writes. */ }

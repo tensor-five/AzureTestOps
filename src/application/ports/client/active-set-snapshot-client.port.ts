@@ -1,4 +1,5 @@
 import type { ActiveSetSnapshot } from "../../dto/active-set-snapshot.dto.js";
+import type { SharedRead } from '../shared-read.port.js';
 import type { SnapshotProgressEvent } from "../../use-cases/load-active-set-snapshot.use-case.js";
 
 /**
@@ -27,6 +28,7 @@ export type ActiveSetSnapshotStreamSubscription = {
 export interface ActiveSetSnapshotClientPort {
   subscribe(
     setId: string,
-    onEvent: (event: ActiveSetSnapshotStreamEvent) => void
+    onEvent: (event: ActiveSetSnapshotStreamEvent) => void,
+    sharedRead?: SharedRead
   ): ActiveSetSnapshotStreamSubscription;
 }

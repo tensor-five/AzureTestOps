@@ -3,7 +3,7 @@ import type { SetRepositoryPort } from '../../../application/ports/set-repositor
 import { loadTestStatisticsSource } from '../../../application/use-cases/load-test-statistics-source.use-case.js';
 import { buildAdoBaseUrl } from '../../../shared/azure-devops/azure-rest-client.js';
 import type { AdoRuntime } from '../../composition/runtime.js';
-import { errorPayload, writeJson } from './route-helpers.js';
+import { errorPayload, loadWithCurrentStructure, sharedReadFrom, writeJson } from './route-helpers.js';
 
 const STATISTICS_PATH = /^\/phase2\/sets\/([^/]+)\/statistics$/;
 
@@ -25,12 +25,14 @@ export function registerTestStatisticsRoute(ado: AdoRuntime, sets: SetRepository
         writeJson(res, 404, { code: 'SET_NOT_FOUND', message: 'Set nicht gefunden.' });
         return true;
       }
-      if (!ado.snapshotServices) throw new Error('Statistik ist in dieser Laufzeit nicht verfügbar.');
+      const { snapshotServices } = ado;
+      if (!snapshotServices) throw new Error('Statistik ist in dieser Laufzeit nicht verfügbar.');
       // Capture one immutable context so a concurrent set switch cannot retarget this read.
       const fallback = await ado.resolveContext();
       const context = Object.freeze({ organization: set.organization ?? fallback.organization, project: set.project ?? fallback.project });
-      const services = ado.snapshotServices(context, controller.signal);
-      const source = await loadTestStatisticsSource(set, { ...services, signal: controller.signal });
+      const sharedRead = sharedReadFrom(new URL(req.url ?? '/', 'http://localhost').searchParams);
+      const source = await loadWithCurrentStructure(() => snapshotServices(context, controller.signal, undefined, sharedRead),
+        services => loadTestStatisticsSource(set, { ...services, signal: controller.signal }), controller.signal);
       controller.signal.throwIfAborted();
       res.setHeader('cache-control', 'no-store');
       writeJson(res, 200, { ...source, contextIdentity: buildAdoBaseUrl(context).toLowerCase() });

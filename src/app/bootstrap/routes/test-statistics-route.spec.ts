@@ -23,9 +23,9 @@ function services() {
   };
 }
 
-async function call(route: ReturnType<typeof registerTestStatisticsRoute>, method: string, path: string) {
+async function call(route: ReturnType<typeof registerTestStatisticsRoute>, method: string, path: string, search = '') {
   const req = Readable.from([]) as IncomingMessage;
-  req.url = path;
+  req.url = path + search;
   const response = { status: 0, body: {} as Record<string, unknown>, headers: {} as Record<string, string> };
   const res = {
     set statusCode(value: number) { response.status = value; },
@@ -55,7 +55,9 @@ describe('statistics route', () => {
     expect(response.status).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body).toMatchObject({ planId: 1, rootSuiteId: 10, contextIdentity: 'https://dev.azure.com/org/proj', points: [{ pointId: 1, currentOutcome: 'Passed' }] });
-    expect(snapshotServices).toHaveBeenCalledWith(context, expect.any(AbortSignal));
+    expect(snapshotServices).toHaveBeenCalledWith(context, expect.any(AbortSignal), undefined, { refreshId: expect.any(String) });
+    await call(handler, 'GET', '/phase2/sets/set/statistics', '?refreshId=00000000-0000-4000-8000-000000000001&preview=1');
+    expect(snapshotServices).toHaveBeenLastCalledWith(context, expect.any(AbortSignal), undefined, { refreshId: '00000000-0000-4000-8000-000000000001', preview: true });
   });
 
   it('prefers the set-bound Azure context', async () => {

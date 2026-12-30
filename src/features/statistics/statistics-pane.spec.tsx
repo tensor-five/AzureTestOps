@@ -60,6 +60,13 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('StatisticsPane', () => {
+  it('reads current data when the preview of older data fails', async () => {
+    const { load } = mount(vi.fn().mockRejectedValueOnce(new Error('Suite fehlt')).mockResolvedValue(source()));
+    expect(await screen.findByRole('img', { name: /^Outcome-Trend:/ })).toBeTruthy();
+    expect(load.mock.calls.map(call => Boolean((call[2] as { preview?: boolean }).preview))).toEqual([true, false]);
+    expect(screen.queryByText(/Suite fehlt/)).toBeNull();
+  });
+
   it('shows KPIs, trend, activity, child suites, flaky tests and failed tests without bug links', async () => {
     mount(async () => source(), { getWorkItemHref: id => `https://ado/${id}` });
     await screen.findByText('Outcome-Trend');

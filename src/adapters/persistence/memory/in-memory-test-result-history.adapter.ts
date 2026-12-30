@@ -1,4 +1,5 @@
 import type { PlanTestResults, TestResultHistoryPort, TestResultHistoryReadOptions } from '../../../application/ports/test-result-history.port.js';
+import { RESULT_READ_CONCURRENCY } from '../../../application/use-cases/load-plan-test-results.js';
 import type { TestResult } from '../../../domain/test-management/test-result.js';
 import type { TestRun } from '../../../domain/test-management/test-run.js';
 import type { ViewReadDiagnostics } from '../../../shared/diagnostics/view-read-diagnostics.js';
@@ -7,6 +8,13 @@ import { mapConcurrent } from '../../../shared/utils/concurrency.js';
 type ContextState = { epoch: number };
 type Entry = { contextKey: string; planId: number; runId: number; marker: string; readAt: number; results: TestResult[] };
 type CacheOptions = { now?: () => number; maxAgeMs?: number; maxEntries?: number; maxResults?: number; maxContexts?: number };
+
+/** Link to the data set shared by all views; both keep the original age of every run's results. */
+export type SharedResultHistory = {
+  /** The read behind the results just returned. Results older than the run list must not be kept under its revision. */
+  source(planId: number, runId: number): { readAt: number; matchesRunList: boolean } | undefined;
+  reused(planId: number, runId: number, results: TestResult[], readAt: number): void;
+};
 
 /** Bounded runtime-only cache. Completed history is always revalidated against a fresh run list. */
 export class InMemoryTestResultHistoryAdapter {
@@ -29,8 +37,8 @@ export class InMemoryTestResultHistoryAdapter {
     this.maxContexts = Math.max(1, options.maxContexts ?? 8);
   }
 
-  public forContext(contextKey: string, diagnostics?: ViewReadDiagnostics): TestResultHistoryPort {
-    return { loadPlanResults: (planId, options) => this.load(contextKey, planId, options, diagnostics) };
+  public forContext(contextKey: string, diagnostics?: ViewReadDiagnostics, shared?: SharedResultHistory): TestResultHistoryPort {
+    return { loadPlanResults: (planId, options) => this.load(contextKey, planId, options, diagnostics, shared) };
   }
 
   /** Invalidates before and after any write attempt, including uncertain/failed writes. */
@@ -54,7 +62,7 @@ export class InMemoryTestResultHistoryAdapter {
   }
 
   private async load(contextKey: string, planId: number, options: TestResultHistoryReadOptions,
-    diagnostics?: ViewReadDiagnostics): Promise<PlanTestResults> {
+    diagnostics?: ViewReadDiagnostics, shared?: SharedResultHistory): Promise<PlanTestResults> {
     options.signal?.throwIfAborted();
     const startedAt = this.now();
     this.prune(startedAt);
@@ -65,7 +73,7 @@ export class InMemoryTestResultHistoryAdapter {
     options.signal?.throwIfAborted();
     let oldestReadAt = startedAt, cacheUsed = false, reused = 0, fetched = 0;
     const staged: Entry[] = [];
-    const results = await mapConcurrent(runs, options.concurrency ?? 8, async run => {
+    const results = await mapConcurrent(runs, options.concurrency ?? RESULT_READ_CONCURRENCY, async run => {
       const key = entryKey(contextKey, planId, run.runId), marker = runMarker(run);
       const previous = this.entries.get(key);
       const current = this.now();
@@ -78,15 +86,20 @@ export class InMemoryTestResultHistoryAdapter {
         oldestReadAt = Math.min(oldestReadAt, previous.readAt);
         cacheUsed = true;
         reused++;
-        return previous.results.map(result => ({ ...result }));
+        const results = previous.results.map(result => ({ ...result }));
+        shared?.reused(planId, run.runId, results, previous.readAt);
+        return results;
       }
       fetched++;
-      const readAt = this.now();
+      const startedAt = this.now();
       const values = await options.testManagement.loadResultsForRun(run.runId, options.signal);
       options.signal?.throwIfAborted();
+      // Results another view already read are older than this call.
+      const source = shared?.source(planId, run.runId);
+      const readAt = Math.min(startedAt, source?.readAt ?? startedAt);
       oldestReadAt = Math.min(oldestReadAt, readAt);
       // Incomplete histories remain usable by the existing aggregator, but never become reusable cache data.
-      if (run.planId === planId && run.state === 'Completed' && values.length >= run.totalTests
+      if (source?.matchesRunList !== false && run.planId === planId && run.state === 'Completed' && values.length >= run.totalTests
         && values.every(result => result.runId === run.runId && (result.state === undefined || result.state === 'Completed')))
         staged.push({ contextKey, planId, runId: run.runId, marker, readAt, results: values.map(result => ({ ...result })) });
       return values;

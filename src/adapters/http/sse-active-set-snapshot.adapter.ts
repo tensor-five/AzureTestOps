@@ -4,6 +4,7 @@ import type {
   ActiveSetSnapshotStreamEvent,
   ActiveSetSnapshotStreamSubscription
 } from "../../application/ports/client/active-set-snapshot-client.port.js";
+import type { SharedRead } from "../../application/ports/shared-read.port.js";
 import type { SnapshotProgressEvent } from "../../application/use-cases/load-active-set-snapshot.use-case.js";
 import { createViewReadDiagnostics } from '../../shared/diagnostics/view-read-diagnostics.js';
 
@@ -17,7 +18,8 @@ import { createViewReadDiagnostics } from '../../shared/diagnostics/view-read-di
 export class SseActiveSetSnapshotAdapter implements ActiveSetSnapshotClientPort {
   public subscribe(
     setId: string,
-    onEvent: (event: ActiveSetSnapshotStreamEvent) => void
+    onEvent: (event: ActiveSetSnapshotStreamEvent) => void,
+    sharedRead?: SharedRead
   ): ActiveSetSnapshotStreamSubscription {
     if (typeof EventSource === "undefined") {
       onEvent({ type: "error", message: "SSE not supported in this environment." });
@@ -29,7 +31,7 @@ export class SseActiveSetSnapshotAdapter implements ActiveSetSnapshotClientPort 
     let source: EventSource;
     try {
       source = new EventSource(
-        `/phase2/active-set/snapshot/stream?setId=${encodeURIComponent(setId)}&requestId=${requestId}`
+        `/phase2/active-set/snapshot/stream?setId=${encodeURIComponent(setId)}&requestId=${requestId}${sharedRead ? `&refreshId=${sharedRead.refreshId}` : ''}`
       );
     } catch (error) { diagnostics.finish('error'); throw error; }
     let closed = false;

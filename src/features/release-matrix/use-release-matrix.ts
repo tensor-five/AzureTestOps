@@ -3,6 +3,7 @@ import { loadMatrixSnapshotPreview } from './load-matrix-snapshot-preview.js';
 import { snapshotDataTimestamp } from '../../shared/ui/snapshot-data-timestamp.js';
 import { useMatrixSuiteMembership } from './use-matrix-suite-membership.js';
 import { useMatrixTagCatalog } from './use-matrix-tag-catalog.js';
+import { pageRefresh } from '../../shared/ui/data-refresh.js';
 import * as React from 'react';
 import { createTransientNotification, type TransientNotification } from '../../shared/ui/transient-notification.js';
 import type { MatrixSnapshot, MatrixWrite } from '../../application/dto/release-matrix.dto.js';
@@ -34,13 +35,16 @@ export function useReleaseMatrix(setId: string, planId: number, rootSuiteId: num
     const selectedVersions = (withEnvironment: boolean) => [...new Set(config.columns.filter(c =>
         (c.hasEnvironmentLevel !== false) === withEnvironment).map(c => c.versionSuiteId).filter(id => id > 0))].sort((a,b) => a-b);
     const selectedKey = JSON.stringify([selectedVersions(true), selectedVersions(false)]);
-    const cacheKey = expectedContextIdentity ? JSON.stringify([setId, planId, rootSuiteId, expectedContextIdentity, selectedKey]) : null;
+    const scopeKey = expectedContextIdentity ? JSON.stringify([setId, planId, rootSuiteId, expectedContextIdentity, selectedKey]) : null;
     const accepted = React.useRef<{ store: MatrixMutationStore; readStartedAt: number; selectedKey: string } | null>(null);
     const reload = React.useCallback(async (background = false, reuseCache = false) => {
         activeRead.current?.abort();
         const controller = new AbortController();
         activeRead.current = controller;
         const version = ++request.current;
+        if (!reuseCache) pageRefresh.renew();
+        // A refresh in any view makes older browser copies unusable.
+        const cacheKey = scopeKey ? JSON.stringify([scopeKey, pageRefresh.current]) : null;
         if (!background || reuseCache) setLoading(true);
         try {
             if (!port)
@@ -64,7 +68,9 @@ export function useReleaseMatrix(setId: string, planId: number, rootSuiteId: num
                     setRestoredPreview(true);
                 });
             }
-            const value = cached?.snapshot ?? await port.load(setId, controller.signal, versions, flatVersions);
+            // Unconfirmed writes may only be released by data read from Azure after them.
+            const refreshId = knownStore?.getSnapshot().blocked.size ? crypto.randomUUID() : pageRefresh.current;
+            const value = cached?.snapshot ?? await port.load(setId, controller.signal, versions, flatVersions, { refreshId });
             const store = getMatrixMutationStore(port, setId, value.planId, value.contextIdentity);
             if (alive.current && version === request.current) {
                 freshAccepted = true;
@@ -91,7 +97,7 @@ export function useReleaseMatrix(setId: string, planId: number, rootSuiteId: num
             if (alive.current && version === request.current)
                 setLoading(false);
         }
-    }, [setId, planId, port, expectedContextIdentity, cacheKey, selectedKey]);
+    }, [setId, planId, port, expectedContextIdentity, scopeKey, selectedKey]);
     React.useEffect(() => {
         const read = accepted.current;
         if (mutationStore && read?.store === mutationStore) {

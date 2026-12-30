@@ -36,6 +36,8 @@ export type LoadTestCaseProjectionsDeps = {
   testManagement: TestManagementReadPort;
   testResultHistory?: TestResultHistoryPort;
   testCaseHydration: TestCaseHydrationPort;
+  /** Age of data taken from other views; set by the shared read composition. */
+  readFreshness?: () => DataFreshness | undefined;
   /** Concurrency for per-suite and per-run fan-outs. Defaults to 8. */
   concurrency?: number;
   signal?: AbortSignal;

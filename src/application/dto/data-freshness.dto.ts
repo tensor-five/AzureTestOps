@@ -2,4 +2,6 @@
 export type DataFreshness = {
   sourceReadAt: string;
   cacheUsed: boolean;
+  /** Set on previews that used data older than the current refresh. */
+  outdated?: boolean;
 };

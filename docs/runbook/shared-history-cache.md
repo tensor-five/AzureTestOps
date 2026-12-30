@@ -2,6 +2,8 @@
 
 Zuordnung und Release-Matrix verwenden innerhalb desselben lokalen Servers einen gemeinsamen Historiencache. Das Ziel ist, wiederholte Abfragen aller Testlauf-Ergebnisse zu vermeiden, ohne die vollständige Historie oder die bestehende Auswahl des maßgeblichen Suite-/Testfall-Ergebnisses zu kürzen.
 
+> Beim Wechsel zwischen Ansichten gilt seit Dezember 2026 die [gemeinsame Datenladung](shared-data-load.md). Der hier beschriebene Cache beschleunigt nur noch frische Reads (Seitenaufruf und „Refresh“).
+
 ## Verhalten
 
 - Jeder neue Datenabruf liest weiterhin die vollständige aktuelle Run-Liste des Plans. Neue, geänderte und laufende Runs erhalten frische Ergebnisabfragen. Gelöschte Runs verschwinden aus der gelesenen Historie.
