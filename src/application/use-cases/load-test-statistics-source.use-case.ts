@@ -6,6 +6,7 @@ import { flattenSuiteTree } from '../../domain/test-management/test-suite-tree.j
 import { NOT_RUN } from '../../domain/test-management/outcome.js';
 import type { StatisticsPoint, StatisticsResult, StatisticsTestCase } from '../../domain/test-statistics/statistics-model.js';
 import { mapConcurrent } from '../../shared/utils/concurrency.js';
+import type { DataFreshness } from '../dto/data-freshness.dto.js';
 import type { TestStatisticsSource } from '../dto/test-statistics.dto.js';
 import type { SavedQueryPort } from '../ports/saved-query.port.js';
 import type { TestCaseHydrationPort } from '../ports/test-case-hydration.port.js';
@@ -25,6 +26,8 @@ export type LoadTestStatisticsSourceDeps = {
   testResultHistory?: TestResultHistoryPort;
   testCaseHydration: TestCaseHydrationPort;
   savedQuery: SavedQueryPort;
+  /** Age of data taken from other views; set by the shared read composition. */
+  readFreshness?: () => DataFreshness | undefined;
   concurrency?: number;
   signal?: AbortSignal;
   now?: () => Date;
@@ -82,7 +85,7 @@ export async function loadTestStatisticsSource(set: Set, deps: LoadTestStatistic
     historyDays: STATISTICS_HISTORY_DAYS,
     unmatchedResultCount: attributed.unmatched,
     loadedAt: (deps.now ?? (() => new Date()))().toISOString(),
-    freshness: combineDataFreshness(startedAt, [history.freshness])
+    freshness: combineDataFreshness(startedAt, [history.freshness, deps.readFreshness?.()])
   };
 }
 

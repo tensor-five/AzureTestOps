@@ -7,6 +7,7 @@ import type { SetRepositoryPort } from "../ports/set-repository.port.js";
 import type { TestCaseHydrationPort } from "../ports/test-case-hydration.port.js";
 import type { TestManagementReadPort } from "../ports/test-management.port.js";
 import type { TestResultHistoryPort } from '../ports/test-result-history.port.js';
+import type { DataFreshness } from '../dto/data-freshness.dto.js';
 import { combineDataFreshness } from '../services/data-freshness.js';
 import type { WorkItemHydrationPort } from "../ports/work-item-hydration.port.js";
 
@@ -44,6 +45,8 @@ export type LoadActiveSetSnapshotDeps = {
   testCaseHydration: TestCaseHydrationPort;
   workItemHydration: WorkItemHydrationPort;
   savedQuery: SavedQueryPort;
+  /** Age of data taken from other views; set by the shared read composition. */
+  readFreshness?: () => DataFreshness | undefined;
   /** Optional fail-fast guard: throws when ADO context is not yet configured. */
   adoContext?: AdoContextPort;
   /** Forwarded to the underlying projections fan-out. Defaults to 8. */
@@ -136,7 +139,7 @@ export async function loadActiveSetSnapshot(
     projections: testCaseLoad.projections,
     workItemsFromQuery: queryRun.workItems,
     loadedAt: now.toISOString(),
-    freshness: combineDataFreshness(startedAt, [testCaseLoad.freshness])
+    freshness: combineDataFreshness(startedAt, [testCaseLoad.freshness, deps.readFreshness?.()])
   };
 
   onProgress({ stage: "done", done: 1, total: 1 });

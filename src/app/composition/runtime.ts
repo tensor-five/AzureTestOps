@@ -38,24 +38,33 @@ import { AzureCliTokenProvider } from "../../shared/azure-devops/azure-cli-token
 import { FetchAzureRestClient } from "../../shared/azure-devops/fetch-azure-rest-client.js";
 import { buildAdoBaseUrl, type AzureRestHttpClient } from "../../shared/azure-devops/azure-rest-client.js";
 import { InMemoryTestResultHistoryAdapter } from '../../adapters/persistence/memory/in-memory-test-result-history.adapter.js';
+import { InMemorySharedReadStore, type SharedReadOptions } from '../../adapters/persistence/memory/in-memory-shared-read-store.js';
+import type { SharedRead } from '../../application/ports/shared-read.port.js';
+import { createThrottledAzureClient, readConcurrencyFromEnv } from '../../shared/azure-devops/throttled-azure-client.js';
 import { historyInvalidatingTestWrites } from '../../adapters/persistence/memory/history-invalidating-test-writes.js';
 
+/** Returns true when older shared data was used; the caller then retries once with new services. */
+export type SharedStructure = { discardSharedStructure?: () => boolean };
+
 export type AdoRuntime = {
+  /** With `sharedRead` the reads join the data set shared by all views; without it they stay isolated. */
+  snapshotServices?(context: {organization: string; project: string}, signal: AbortSignal, diagnostics?: MatrixReadDiagnostics, sharedRead?: SharedRead): Pick<LoadActiveSetSnapshotDeps,
+    'testManagement' | 'testResultHistory' | 'testCaseHydration' | 'workItemHydration' | 'savedQuery' | 'readFreshness'> & SharedStructure;
   /**
    * The active organization/project the rest of the runtime should use.
    * Resolved lazily on each call so a context change at runtime takes effect
    * without restarting the server.
    */
-  snapshotServices?(context: {organization: string; project: string}, signal: AbortSignal, diagnostics?: MatrixReadDiagnostics): Pick<LoadActiveSetSnapshotDeps,
-    'testManagement' | 'testResultHistory' | 'testCaseHydration' | 'workItemHydration' | 'savedQuery'>;
   resolveContext(): Promise<{ organization: string; project: string }>;
+  /** Fences the shared execution data for a whole write operation, including its confirmation. Pass the created run when finishing. */
+  beginTestWrite?(context: {organization: string; project: string}, planId: number): (runId?: number | null) => void;
   testManagement(): Promise<TestManagementReadPort>;
   testCatalog(): Promise<TestCatalogPort>;
   workItemHydration(): Promise<WorkItemHydrationPort>;
   testCaseHydration(): Promise<TestCaseHydrationPort>;
   savedQuery(): Promise<SavedQueryPort>;
   relations(): Promise<RelationPort>;
-  matrixServices?(context: {organization: string; project: string}, options?: { signal?: AbortSignal; diagnostics?: MatrixReadDiagnostics; writeMetrics?: MatrixWriteHttpMetrics }): MatrixReadDeps & {execution: TestExecutionPort; pointReset?: TestPointResetPort; outcomeRead?: TestOutcomeReadPort; caseTags?: TestCaseTagsPort};
+  matrixServices?(context: {organization: string; project: string}, options?: { signal?: AbortSignal; diagnostics?: MatrixReadDiagnostics; writeMetrics?: MatrixWriteHttpMetrics; sharedRead?: SharedRead }): MatrixReadDeps & SharedStructure & {execution: TestExecutionPort; pointReset?: TestPointResetPort; outcomeRead?: TestOutcomeReadPort; caseTags?: TestCaseTagsPort};
 };
 
 export type RuntimeOptions = {
@@ -97,6 +106,9 @@ export function buildRuntime(options: RuntimeOptions = {}): Runtime {
 
   const httpClient = options.httpClient ?? buildDefaultHttpClient();
   const testResultHistory = new InMemoryTestResultHistoryAdapter();
+  const sharedReads = new InMemorySharedReadStore();
+  const share = (contextKey: string, read: SharedRead | undefined, options: Omit<SharedReadOptions, 'read'>) =>
+    read ? sharedReads.forRequest(contextKey, { ...options, read }) : null;
 
   let cached: { key: string; bundle: ResolvedAdoBundle } | null = null;
 
@@ -121,7 +133,7 @@ export function buildRuntime(options: RuntimeOptions = {}): Runtime {
       workItemHydration,
       testCaseHydration: new WorkItemBackedTestCaseHydrationAdapter(workItemHydration),
       savedQuery: new AzureSavedQueryAdapter(httpClient, context),
-      relations: new AzureRelationAdapter(httpClient, context)
+      relations: fencedRelations(new AzureRelationAdapter(httpClient, context), ids => sharedReads.beginRelationWrite(ids))
     };
     cached = { key, bundle };
     return bundle;
@@ -129,27 +141,53 @@ export function buildRuntime(options: RuntimeOptions = {}): Runtime {
 
   const ado: AdoRuntime = {
     resolveContext,
-    snapshotServices: (context, signal, diagnostics) => {
+    beginTestWrite: (context, planId) => {
+      const contextKey = buildAdoBaseUrl(context).toLowerCase();
+      const finishHistory = testResultHistory.beginWrite(contextKey, planId);
+      const finish = sharedReads.beginTestWrite(contextKey, planId);
+      return runId => {
+        finishHistory();
+        finish();
+        if (runId) sharedReads.beginTestWrite(contextKey, planId, runId)();
+      };
+    },
+    snapshotServices: (context, signal, diagnostics, sharedRead) => {
       const readClient = createMatrixReadHttpClient(httpClient, {signal, diagnostics});
-      const workItemHydration = new AzureWorkItemHydrationAdapter(readClient, context);
-      return {testManagement: new AzureTestManagementAdapter(readClient, context),
-        testResultHistory: testResultHistory.forContext(buildAdoBaseUrl(context).toLowerCase(), diagnostics),
+      const contextKey = buildAdoBaseUrl(context).toLowerCase();
+      const shared = share(contextKey, sharedRead, { signal, diagnostics });
+      const testManagement = new AzureTestManagementAdapter(readClient, context);
+      const azureWorkItems = new AzureWorkItemHydrationAdapter(readClient, context);
+      const savedQuery = new AzureSavedQueryAdapter(readClient, context);
+      const workItemHydration = shared?.workItemHydration(azureWorkItems) ?? azureWorkItems;
+      return {testManagement: shared?.testManagement(testManagement) ?? testManagement,
+        // A preview takes any results already loaded; the 60 second history only speeds up current reads.
+        ...(sharedRead?.preview ? {} : { testResultHistory: testResultHistory.forContext(contextKey, diagnostics, shared?.resultHistory) }),
         workItemHydration,
         testCaseHydration: new WorkItemBackedTestCaseHydrationAdapter(workItemHydration),
-        savedQuery: new AzureSavedQueryAdapter(readClient, context)};
+        savedQuery: shared?.savedQuery(savedQuery) ?? savedQuery,
+        ...(shared ? { readFreshness: shared.readFreshness, discardSharedStructure: shared.discardSharedStructure } : {})};
     },
     matrixServices: (context, options) => {
       const writeClient = options?.writeMetrics ? options.writeMetrics.wrap(httpClient) : httpClient;
       const readClient = options && !options.writeMetrics ? createMatrixReadHttpClient(httpClient, options) : writeClient;
       const contextKey = buildAdoBaseUrl(context).toLowerCase();
       const writes = historyInvalidatingTestWrites(new AzureTestExecutionAdapter(writeClient, context),
-        new AzureTestPointResetAdapter(writeClient, context), planId => testResultHistory.beginWrite(contextKey, planId));
+        new AzureTestPointResetAdapter(writeClient, context), (planId, runId) => {
+          const finishHistory = testResultHistory.beginWrite(contextKey, planId);
+          const finishShared = sharedReads.beginTestWrite(contextKey, planId, runId);
+          return () => { finishHistory(); finishShared(); };
+        });
+      const shared = share(contextKey, options?.sharedRead, { signal: options?.signal, diagnostics: options?.diagnostics });
+      const testManagement = new AzureTestManagementAdapter(readClient, context);
+      const testCatalog = new AzureTestCatalogAdapter(readClient, context);
+      const workItems = new AzureWorkItemHydrationAdapter(readClient, context);
       return {
-        testManagement: new AzureTestManagementAdapter(readClient, context),
-        testResultHistory: testResultHistory.forContext(contextKey, options?.diagnostics),
-        testCatalog: new AzureTestCatalogAdapter(readClient, context),
+        testManagement: shared?.testManagement(testManagement) ?? testManagement,
+        ...(options?.sharedRead?.preview ? {} : { testResultHistory: testResultHistory.forContext(contextKey, options?.diagnostics, shared?.resultHistory) }),
+        testCatalog: shared?.testCatalog(testCatalog) ?? testCatalog,
         caseTags: new AzureTestCaseTagsAdapter(readClient, context),
-        testCaseHydration: new WorkItemBackedTestCaseHydrationAdapter(new AzureWorkItemHydrationAdapter(readClient, context)),
+        testCaseHydration: new WorkItemBackedTestCaseHydrationAdapter(shared?.workItemHydration(workItems) ?? workItems),
+        ...(shared ? { readFreshness: shared.readFreshness, discardSharedStructure: shared.discardSharedStructure } : {}),
         execution: writes.execution,
         outcomeRead: new AzureTestOutcomeReadAdapter(readClient, context),
         pointReset: writes.pointReset
@@ -172,6 +210,18 @@ export function buildRuntime(options: RuntimeOptions = {}): Runtime {
   };
 }
 
+/** Drops both linked work items from the shared data before and after a relation write, even an uncertain one. */
+function fencedRelations(relations: RelationPort, beginWrite: (ids: readonly number[]) => () => void): RelationPort {
+  const attempt = async (link: Parameters<RelationPort['addRelation']>[0], write: () => Promise<void>): Promise<void> => {
+    const finish = beginWrite([link.sourceWorkItemId, link.targetWorkItemId]);
+    try { await write(); } finally { finish(); }
+  };
+  return {
+    addRelation: link => attempt(link, () => relations.addRelation(link)),
+    removeRelation: link => attempt(link, () => relations.removeRelation(link))
+  };
+}
+
 type ResolvedAdoBundle = {
   testManagement: TestManagementReadPort;
   testCatalog: TestCatalogPort;
@@ -183,10 +233,10 @@ type ResolvedAdoBundle = {
 
 function buildDefaultHttpClient(): AzureRestHttpClient {
   const tokenProvider = new AzureCliTokenProvider();
-  return new FetchAzureRestClient({
+  return createThrottledAzureClient(new FetchAzureRestClient({
     bearer: () => tokenProvider.getAccessToken().then(({ accessToken }) => ({ accessToken })),
     pat: () => process.env.ADO_PAT ?? process.env.AZURE_DEVOPS_EXT_PAT ?? null
-  });
+  }), { maxConcurrentReads: readConcurrencyFromEnv(process.env.ADO_READ_CONCURRENCY) });
 }
 
 export class AdoContextNotConfiguredError extends Error {

@@ -26,7 +26,10 @@ test('both views reuse completed history and the header retains its actual sourc
     await expect(page.getByRole('button', { name: 'Refresh release matrix' })).toBeEnabled();
     expect(snapshot.freshness.cacheUsed).toBe(true);
     await expect(page.locator('.ui-shell-brand time')).toHaveAttribute('datetime', snapshot.freshness.sourceReadAt);
-    expect(await page.locator('.ui-shell-brand time').getAttribute('datetime')).toBe(date);
+    // The refresh rereads everything but the unchanged results, whose age still limits the shown date.
+    const refreshed = Date.parse((await page.locator('.ui-shell-brand time').getAttribute('datetime'))!);
+    expect(refreshed).toBeGreaterThanOrEqual(Date.parse(date!));
+    expect(refreshed).toBeLessThan(Date.parse(snapshot.loadedAt));
     expect(resultReads()).toBe(before);
 });
 

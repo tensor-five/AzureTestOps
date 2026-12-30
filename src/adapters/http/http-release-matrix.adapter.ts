@@ -1,4 +1,5 @@
 import { createMatrixReadDiagnostics } from '../../shared/diagnostics/matrix-read-diagnostics.js';
+import type { SharedRead } from '../../application/ports/shared-read.port.js';
 import type { ReleaseMatrixClientPort } from '../../application/ports/client/release-matrix-client.port.js';
 import type { MatrixSnapshot, MatrixWrite, MatrixActionResult, MatrixSuiteMembership, MatrixTagCatalog } from '../../application/dto/release-matrix.dto.js';
 import { jsonFetch } from './json-fetch.js';
@@ -11,11 +12,12 @@ export class HttpReleaseMatrixAdapter implements ReleaseMatrixClientPort {
         return snapshot && Number.isSafeInteger(snapshot.planId) && Array.isArray(snapshot.suites)
             && Array.isArray(snapshot.projections) && typeof snapshot.contextIdentity === 'string' ? snapshot : null;
     }
-    async load(setId: string, signal?: AbortSignal, versionSuiteIds?: readonly number[], flatVersionSuiteIds?: readonly number[]): Promise<MatrixSnapshot> {
+    async load(setId: string, signal?: AbortSignal, versionSuiteIds?: readonly number[], flatVersionSuiteIds?: readonly number[], sharedRead?: SharedRead): Promise<MatrixSnapshot> {
         const requestId = crypto.randomUUID();
         const diagnostics = createMatrixReadDiagnostics(requestId, 'browser');
         try {
             const query = this.selectionQuery(versionSuiteIds, flatVersionSuiteIds);
+            if (sharedRead) query.set('refreshId', sharedRead.refreshId);
             const snapshot = await diagnostics.measure('response', {}, () => jsonFetch<MatrixSnapshot>(this.path(setId) + (query.size ? `?${query}` : ''), { method: 'GET', signal, headers: { 'x-matrix-request-id': requestId } }));
             diagnostics.progress({ planId: snapshot.planId, suiteCount: snapshot.suites.length, projectionCount: snapshot.projections.length });
             diagnostics.finish('complete');

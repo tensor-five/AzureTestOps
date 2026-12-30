@@ -117,9 +117,11 @@ function HydratedAppShell(props: {
     ? buildAdoBaseUrl(adoContextState.context).toLowerCase() : undefined;
   const ports = useClientPorts();
   const matchingScopeKey = JSON.stringify([setManagement.activeSetId, activeSet?.planId, activeSet?.rootSuiteId, activeSet?.queryId, matchingContextIdentity]);
-  const { state: snapshotState, refresh: refreshSnapshot, applyOutcome } = useActiveSetSnapshot(
+  const { state: snapshotState, refresh: refreshSnapshot, sync: syncMatching, applyOutcome } = useActiveSetSnapshot(
     matchingVisited ? setManagement.activeSetId : null, matchingScopeKey
   );
+  // The matching view stays mounted while hidden, so it catches up with refreshes of the other views on return.
+  React.useEffect(() => { if (view === "matching") syncMatching(); }, [view, syncMatching]);
   const matchingTimestamp = snapshotDataTimestamp(snapshotState.snapshot?.freshness,
     snapshotState.snapshot ? Date.parse(snapshotState.snapshot.loadedAt) : null);
 

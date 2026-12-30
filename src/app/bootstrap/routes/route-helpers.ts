@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { isViewReadRequestId } from '../../../shared/diagnostics/view-read-diagnostics.js';
+import type { SharedRead } from '../../../application/ports/shared-read.port.js';
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 const CONTENT_SECURITY_POLICY =
@@ -59,4 +62,30 @@ export function errorPayload(error: unknown, fallback: string): { code: string; 
     };
   }
   return { code: fallback, message: "Unexpected error." };
+}
+
+/** `refreshId` names the refresh a read belongs to; a request without a valid one starts its own. */
+export function sharedReadFrom(searchParams: URLSearchParams): SharedRead {
+  const supplied = searchParams.get('refreshId');
+  return { refreshId: isViewReadRequestId(supplied) ? supplied : randomUUID(), ...(searchParams.get('preview') === '1' ? { preview: true } : {}) };
+}
+
+/** Azure no longer knows something the shared suites, cases or runs still name, or knows a suite they miss. */
+const OUTDATED_STRUCTURE = /^(?:(?:SUITE_TREE|TEST_CASES|POINTS|RESULTS|HYDRATION)_HTTP_404$|SUITE_TREE_ROOT_NOT_FOUND_|Suite-Baum unvollständig:)/;
+
+/**
+ * Runs one view load. If shared suites or runs turn out to be outdated (created or deleted in Azure
+ * meanwhile), they are dropped and the load runs once more with new services. Other failures, such as
+ * an expired login or throttling, keep the shared data for the views that already have it.
+ */
+export async function loadWithCurrentStructure<S extends { discardSharedStructure?: () => boolean }, T>(
+  services: () => S, load: (services: S) => Promise<T>, signal: AbortSignal
+): Promise<T> {
+  const first = services();
+  try {
+    return await load(first);
+  } catch (error) {
+    if (signal.aborted || !(error instanceof Error && OUTDATED_STRUCTURE.test(error.message)) || !first.discardSharedStructure?.()) throw error;
+    return load(services());
+  }
 }

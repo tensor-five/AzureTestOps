@@ -84,6 +84,7 @@ export async function loadReleaseMatrix(planId: number, deps: MatrixReadDeps, op
             const key = `${suiteId}:${point.workItemId}`;
             snapshot.pointCounts[key] = (snapshot.pointCounts[key] ?? 0) + 1;
         }
+    snapshot.freshness = combineDataFreshness(startedAt, [snapshot.freshness, deps.readFreshness?.()]);
     options.signal?.throwIfAborted();
     options.diagnostics?.progress({ projectionCount: snapshot.projections.length, pointCount: [...points.values()].reduce((total, list) => total + list.length, 0) });
     snapshot.loadedAt = new Date().toISOString();

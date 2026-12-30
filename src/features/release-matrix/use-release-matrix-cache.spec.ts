@@ -43,12 +43,12 @@ describe('matrix navigation and selection reads',()=>{
   act(()=>hook.result.current.update({columns:[{...column,hasEnvironmentLevel:false}]}));
   await waitFor(()=>expect(f.port.load).toHaveBeenCalledTimes(3));
   const flat=f.port.load.mock.calls[2] as unknown as [string,AbortSignal,number[],number[]];
-  expect(flat.slice(2)).toEqual([[],[20]]);
+  expect(flat.slice(2,4)).toEqual([[],[20]]);
   await waitFor(()=>expect(hook.result.current.loading).toBe(false));
   act(()=>hook.result.current.update({columns:[column,{...column,id:'flat',hasEnvironmentLevel:false}]}));
   await waitFor(()=>expect(f.port.load).toHaveBeenCalledTimes(4));
   const both=f.port.load.mock.calls[3] as unknown as [string,AbortSignal,number[],number[]];
-  expect(both.slice(2)).toEqual([[20],[20]]);
+  expect(both.slice(2,4)).toEqual([[20],[20]]);
  });
  it.each(['Passed','ResetToActive'] as const)('rereads older selection caches after a fresh read confirms an uncertain %s',async outcome=>{
   const initial={...matrixProjection(22,100),testPointId:7,lastOutcome:'Failed',lastRunId:2,lastResultId:3};

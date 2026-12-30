@@ -30,10 +30,11 @@ test('an external suite filter reads only membership and leaves version outcomes
  expect(server.azure().reads).toHaveLength(1);expect(new URL(server.azure().reads[0]).pathname).toMatch(/suites\/52\/testcases$/);
  await expect(outcome(page,'TST','Regression',201)).toHaveValue('Failed');expect(server.azure().writes).toHaveLength(0);
 });
-test('changing versions reads their contents and avoids unrelated suites',async({page})=>{
- await open(page);await expect(outcome(page,'TST','Regression',201)).toHaveValue('Failed');
+test('changing versions reads only contents not loaded yet and avoids unrelated suites',async({page})=>{
+ // Start on the matrix, so the matching view has not loaded the whole set before.
+ await server.reset();await page.goto(`${server.origin}/?view=matrix`);await expect(outcome(page,'TST','Regression',201)).toHaveValue('Failed');
  server.azure().reads.splice(0);await settings(page).click();await page.getByLabel('Versions-Suite 1',{exact:true}).selectOption('50');
  await expect(outcome(page,'TST','Regression',201)).toHaveValue('NotRun');
  const suites=server.azure().reads.flatMap(url=>{const m=new URL(url).pathname.match(/suites\/(\d+)\/(testcases|points)$/);return m?[Number(m[1])]:[];});
- expect(suites).toContain(52);expect(suites).toContain(32);expect(suites).not.toContain(22);expect(suites).not.toContain(42);
+ expect(suites).toContain(52);expect(suites).not.toContain(32);expect(suites).not.toContain(22);expect(suites).not.toContain(42);
 });

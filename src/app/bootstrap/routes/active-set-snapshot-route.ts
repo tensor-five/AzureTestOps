@@ -12,9 +12,10 @@ import {
 } from "../../../application/use-cases/load-active-set-snapshot.use-case.js";
 import type { AdoContextPort } from "../../../application/ports/ado-context.port.js";
 import type { SetRepositoryPort } from "../../../application/ports/set-repository.port.js";
+import type { ActiveSetSnapshot } from "../../../application/dto/active-set-snapshot.dto.js";
 import type { AdoRuntime } from "../../composition/runtime.js";
 
-import { applySecurityHeaders, writeJson } from "./route-helpers.js";
+import { applySecurityHeaders, loadWithCurrentStructure, sharedReadFrom, writeJson } from "./route-helpers.js";
 
 export type SnapshotStreamRouter = (
   method: string,
@@ -85,12 +86,14 @@ export function registerActiveSetSnapshotStreamRoute(
       const read = scope ? deps.snapshotCache?.beginRead(scope) : undefined;
       const cached = scope ? deps.snapshotCache?.get(scope, controller.signal) : null;
       if (cached) { send('cached', { snapshot: cached }); diagnostics.addCount('snapshotPreviewHits'); }
-      const services = deps.ado.snapshotServices
-        ? deps.ado.snapshotServices(context, controller.signal, diagnostics)
+      const { snapshotServices } = deps.ado;
+      const sharedRead = sharedReadFrom(url.searchParams);
+      const isolated = snapshotServices ? null
         : {testManagement: await deps.ado.testManagement(), testCaseHydration: await deps.ado.testCaseHydration(),
           workItemHydration: await deps.ado.workItemHydration(), savedQuery: await deps.ado.savedQuery()};
       controller.signal.throwIfAborted();
-      const snapshot = await loadActiveSetSnapshot(
+      const snapshot = await loadWithCurrentStructure<ReturnType<NonNullable<AdoRuntime['snapshotServices']>>, ActiveSetSnapshot>(
+        () => isolated ?? snapshotServices!(context, controller.signal, diagnostics, sharedRead), services => loadActiveSetSnapshot(
         { ...(setId ? { setId } : {}), ...(capturedSet ? { resolvedSet: capturedSet } : {}) },
         {
           setRepository: deps.setRepository,
@@ -106,7 +109,7 @@ export function registerActiveSetSnapshotStreamRoute(
             send("progress", event);
           }
         }
-      );
+      ), controller.signal);
 
       controller.signal.throwIfAborted();
       read?.store(snapshot, controller.signal);

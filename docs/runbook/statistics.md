@@ -8,6 +8,7 @@ Der Tab „Statistik“ zeigt für das aktive Set, wie sich die Testergebnisse e
 - **Zeitraum:** letzte 7, 14, 30 oder 90 Tage, jeweils zuzüglich heute, wie bei Azure.
 - **Konfiguration:** alle oder genau eine Test-Konfiguration.
 - Die Auswahl wird pro Set in `~/.azure-testops/user-preferences.json` unter `setStatistics` gespeichert. Fällt eine gespeicherte Suite aus dem Set heraus, wird die Wurzel-Suite angezeigt; die gespeicherte Auswahl bleibt erhalten, bis eine neue gewählt wird.
+- Beim Wechsel aus einer anderen Ansicht verwendet die Statistik deren [bereits geladene Daten](shared-data-load.md).
 - „Refresh“ im Header lädt die Daten des Sets neu. Suite-, Zeitraum- und Konfigurationswechsel rechnen ohne neuen Azure-Read im Browser.
 
 ## Widgets anpassen
